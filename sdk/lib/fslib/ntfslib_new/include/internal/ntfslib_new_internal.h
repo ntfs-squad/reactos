@@ -1076,7 +1076,7 @@ private:
 #define NTFS_DEBUG
 #ifdef NTFS_DEBUG
 
-/* Debug print functions. REMOVE WHEN DONE. */
+/* Debug print functions */
 
 static inline void PrintNTFSBootSector(PBootSector PartBootSector)
 {
@@ -1093,27 +1093,23 @@ static inline void PrintNTFSBootSector(PBootSector PartBootSector)
     DbgPrint("Serial number     0x%X\n", PartBootSector->SerialNumber);
 };
 
-#if 0
-// Most of these broke with the driver migration.
-#define PrintFlag(Item, Flag, FlagName) if(Item & Flag) \
-DbgPrint("    %s\n", FlagName); \
 
 static inline void PrintUpCaseTable(PUCHAR UpCaseData,
                                     ULONG Length)
 {
     DbgPrint("Offset | Value\n");
-    for (int i = 0; i < Length; i += 2)
+    for (ULONG i = 0; i < Length; i += 2)
     {
         DbgPrint("0x%2X   | %C\n", i, ((WCHAR)(UpCaseData[i])));
     }
 }
 
-static inline void PrintAttrDefTable(PNtfsFileRecord AttrDef)
+static inline void PrintAttrDefTable(PFileRecord AttrDef)
 {
     PAttrDefEntry TableEntry;
-    ULONG AttrDefEntryIndex, AttrDefDataSize, MaxIndex;
+    ULONG AttrDefDataSize, MaxIndex;
     PUCHAR Buffer;
-    PNtfsAttribute DataAttr;
+    PAttribute DataAttr;
 
     DataAttr = AttrDef->GetAttribute(TypeData, NULL);
     AttrDefDataSize = DataAttr->NonResident.DataSize;
@@ -1123,14 +1119,13 @@ static inline void PrintAttrDefTable(PNtfsFileRecord AttrDef)
                       &AttrDefDataSize,
                       0);
     AttrDefDataSize = DataAttr->NonResident.DataSize - AttrDefDataSize;
-    AttrDefEntryIndex = 0;
     MaxIndex = AttrDefDataSize / sizeof(AttrDefEntry);
     TableEntry = (PAttrDefEntry)Buffer;
 
     DbgPrint(" Type  | Name                       | Flags | Min  | Max  \n");
     DbgPrint("==========================================================\n");
 
-    for (int i = 0; i < MaxIndex; i++)
+    for (ULONG i = 0; i < MaxIndex; i++)
     {
         DbgPrint(" 0x%03X | %-26S | 0x%02X  | 0x%02X | 0x%X\n",
                  TableEntry->AttributeType,
@@ -1142,7 +1137,7 @@ static inline void PrintAttrDefTable(PNtfsFileRecord AttrDef)
         // Move onto the next element
         TableEntry++;
     }
-    delete Buffer;
+    delete[] Buffer;
 }
 
 static inline void PrintFileRecordHeader(FileRecordHeader* FRH)
@@ -1224,7 +1219,7 @@ static inline void PrintFileBothDirInfo(PFILE_BOTH_DIR_INFORMATION Info, UINT De
 {
     PFILE_BOTH_DIR_INFORMATION CurrentStruct = Info;
 
-    for (int i = 0; i < Depth; i++)
+    for (UINT i = 0; i < Depth; i++)
     {
         if (CurrentStruct)
         {
@@ -1239,6 +1234,7 @@ static inline void PrintFileBothDirInfo(PFILE_BOTH_DIR_INFORMATION Info, UINT De
 
 static inline void PrintFileCreateOptions(UINT8 Disposition, ULONG CreateOptions)
 {
+#define PrintFlag(Item, Flag, FlagName) if(Item & Flag) DbgPrint("    %s\n", FlagName)
     switch (Disposition)
     {
         case FILE_SUPERSEDE:
@@ -1282,7 +1278,7 @@ static inline void PrintFileCreateOptions(UINT8 Disposition, ULONG CreateOptions
     PrintFlag(CreateOptions, FILE_OPEN_FOR_BACKUP_INTENT, "FILE_OPEN_FOR_BACKUP_INTENT");
     // PrintFlag(CreateOptions, FILE_OPEN_REQUIRING_OPLOCK, "FILE_OPEN_REQUIRING_OPLOCK");
     PrintFlag(CreateOptions, FILE_RESERVE_OPFILTER, "FILE_RESERVE_OPFILTER");
+#undef PrintFlag
 }
-#endif // 0 (hack comment out)
 
 #endif // NTFS_DEBUG
