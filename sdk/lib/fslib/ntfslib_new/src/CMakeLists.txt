@@ -1,5 +1,4 @@
 target_sources(ntfslib_new PRIVATE
-    btree/directory/dbg.cpp
     btree/directory/directory.cpp
     btree/directory/editdir.cpp
     btree/directory/find.cpp
@@ -26,5 +25,4 @@ target_sources(ntfslib_new PRIVATE
     volume/metadata/volume.cpp
     volume/disk.cpp
     volume/volume.cpp
-    util.cpp
-)
+    util.cpp)
