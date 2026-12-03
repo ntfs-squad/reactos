@@ -15,7 +15,7 @@ MasterFileTable::GetFileRecord(
     _In_ BOOL MftMirrorPass)
 {
     NTSTATUS Status;
-    ULONG BytesToRead;
+    ULONGLONG BytesToRead;
     BOOLEAN IsRecordInUse;
 
     NtfsAssertPagedCode();

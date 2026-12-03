@@ -76,7 +76,7 @@ NtfsFileRecordCopyData(
     _In_ AttributeType Type,
     _In_opt_ PWSTR Name,
     _In_ PUCHAR Buffer,
-    _Inout_ PULONG Length,
+    _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->CopyData(Type, Name, Buffer, Length, Offset);
@@ -87,7 +87,7 @@ NtfsFileRecordCopyDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
     _In_ PAttribute Attr,
     _In_ PUCHAR Buffer,
-    _Inout_ PULONG Length,
+    _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->CopyData(Attr, Buffer, Length, Offset);

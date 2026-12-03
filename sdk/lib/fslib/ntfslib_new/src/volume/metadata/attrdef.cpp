@@ -16,8 +16,9 @@ Volume::GetAttributeTypeFromName(_In_  PWSTR AttributeTypeName,
     PFileRecord AttrDefFile;
     PAttribute DataAttr;
     PAttrDefEntry TableEntry;
-    ULONG AttrDefDataSize, MaxIndex, NameCompareLength;
-    PUCHAR Buffer = NULL;
+    ULONGLONG AttrDefDataSize;
+    ULONG MaxIndex, NameCompareLength;
+    PUCHAR Buffer = nullptr;
 
     // NOTE: Lookup is case-insensitive.
 

@@ -58,7 +58,7 @@ Directory::CreateNode(_In_ PFileRecord File,
     if (!Buffer)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    ULONG BytesRemaining = RecordSize;
+    ULONGLONG BytesRemaining = RecordSize;
     // TODO: Check the directory bitmap before loading this index record.
     Status = File->CopyData(IndexAllocation,
                             reinterpret_cast<PUCHAR>(Buffer),

@@ -9,30 +9,23 @@
 #include "ntfslib_new_internal.h"
 
 NTSTATUS
-FileRecord::CopyData(_In_    AttributeType Type,
-                     _In_    PWSTR Name,
-                     _In_    PUCHAR Buffer,
-                     _Inout_ PULONG Length,
-                     _In_    ULONGLONG Offset)
+FileRecord::CopyData(_In_     AttributeType Type,
+                     _In_opt_ PWSTR Name,
+                     _In_     PUCHAR Buffer,
+                     _Inout_  PULONGLONG Length,
+                     _In_     ULONGLONG Offset)
 {
     PAttribute Attr = GetAttribute(Type, Name);
     if (!Attr)
         return STATUS_NOT_FOUND;
-    // Basic guard: resident data must have valid DataOffset/length window
-    if (!Attr->IsNonResident)
-    {
-        const ULONG dataStart = Attr->Resident.DataOffset;
-        const ULONG dataEnd = dataStart + Attr->Resident.DataLength;
-        if (dataStart < ATTR_RESIDENT_HEADER_SIZE || dataEnd > Attr->Length)
-            return STATUS_FILE_CORRUPT_ERROR;
-    }
+
     return CopyData(Attr, Buffer, Length, Offset);
 }
 
 NTSTATUS
 FileRecord::CopyData(_In_    PAttribute Attr,
                      _In_    PUCHAR Buffer,
-                     _Inout_ PULONG Length,
+                     _Inout_ PULONGLONG Length,
                      _In_    ULONGLONG Offset)
 {
     NTSTATUS Status;
@@ -43,20 +36,12 @@ FileRecord::CopyData(_In_    PAttribute Attr,
     ASSERT(Attr);
 
     if (*Length == 0)
-    {
-        // If we aren't reading anything, don't read anything.
         return STATUS_SUCCESS;
-    }
 
     if (!(Attr->IsNonResident)) // Attribute is resident.
     {
         if (Offset >= Attr->Resident.DataLength)
-        {
-            // Don't read past the file data.
-            DPRINT1("Offset is greater than or equal to the data size!\n");
-            DPRINT1("Offset: %I64u, Data Size: %lu\n", Offset, Attr->Resident.DataLength);
             return STATUS_END_OF_FILE;
-        }
 
         // Determine number of bytes we need to copy.
         BytesToRead = min((Attr->Resident.DataLength - Offset), (*Length));

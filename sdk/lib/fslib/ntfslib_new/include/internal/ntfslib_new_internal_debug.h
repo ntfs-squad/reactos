@@ -33,19 +33,18 @@ static inline void PrintUpCaseTable(PUCHAR UpCaseData,
 static inline void PrintAttrDefTable(PFileRecord AttrDef)
 {
     PAttrDefEntry TableEntry;
-    ULONG AttrDefDataSize, MaxIndex;
     PUCHAR Buffer;
     PAttribute DataAttr;
 
     DataAttr = AttrDef->GetAttribute(TypeData, NULL);
-    AttrDefDataSize = DataAttr->NonResident.DataSize;
+    ULONGLONG AttrDefDataSize = DataAttr->NonResident.DataSize;
     Buffer = new(NtfsNonPagedPool) UCHAR[DataAttr->NonResident.DataSize];
     AttrDef->CopyData(DataAttr,
                       Buffer,
                       &AttrDefDataSize,
                       0);
     AttrDefDataSize = DataAttr->NonResident.DataSize - AttrDefDataSize;
-    MaxIndex = AttrDefDataSize / sizeof(AttrDefEntry);
+    ULONG MaxIndex = AttrDefDataSize / sizeof(AttrDefEntry);
     TableEntry = (PAttrDefEntry)Buffer;
 
     DbgPrint(" Type  | Name                       | Flags | Min  | Max  \n");

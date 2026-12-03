@@ -15,7 +15,6 @@ Volume::GetVolumeLabel(_Inout_ PWSTR   VolumeLabel,
     NTSTATUS Status;
     PFileRecord VolumeFile;
     PAttribute VolumeNameAttr;
-    ULONG LabelLength;
 
     // Retrieve the $Volume file record and $VOLUME_NAME attribute
     Status = MFT->GetFileAttributeFromFileRecordNumber(TypeVolumeName,
@@ -26,17 +25,24 @@ Volume::GetVolumeLabel(_Inout_ PWSTR   VolumeLabel,
     if (!NT_SUCCESS(Status))
         return Status;
 
-    LabelLength = GetAttributeDataSize(VolumeNameAttr);
-    *Length = LabelLength;
+    const ULONGLONG LabelLength = GetAttributeDataSize(VolumeNameAttr);
+    ULONGLONG BytesToRead = LabelLength;
+    if (LabelLength > MAXUSHORT)
+    {
+        Status = STATUS_FILE_CORRUPT_ERROR;
+        goto Done;
+    }
 
     // Get the data from the attribute
     Status = VolumeFile->CopyData(VolumeNameAttr,
                                   (PUCHAR)VolumeLabel,
-                                  &LabelLength);
+                                  &BytesToRead);
+    if (!NT_SUCCESS(Status) || BytesToRead != 0)
+        goto Done;
 
-    if (!NT_SUCCESS(Status) || LabelLength != 0)
-        *Length = 0;
+    *Length = LabelLength;
 
+Done:
     delete VolumeFile;
     return Status;
 }
@@ -57,7 +63,6 @@ Volume::SetVolumeLabel(_In_ PWSTR VolumeLabel,
                                                        _Volume,
                                                        &VolumeFile,
                                                        &VolumeNameAttr);
-
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -65,13 +70,11 @@ Volume::SetVolumeLabel(_In_ PWSTR VolumeLabel,
     Status = VolumeFile->UpdateResidentData(VolumeNameAttr,
                                             (PUCHAR)VolumeLabel,
                                             &Length);
-
     if (!NT_SUCCESS(Status))
         goto Done;
 
     // Write the volume file to disk.
     Status = MFT->WriteFileRecordToMFT(VolumeFile);
-
     if (!NT_SUCCESS(Status))
         goto Done;
 
