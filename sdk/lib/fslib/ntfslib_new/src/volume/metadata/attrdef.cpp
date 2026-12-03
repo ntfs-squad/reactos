@@ -27,8 +27,6 @@ Volume::GetAttributeTypeFromName(_In_  PWSTR AttributeTypeName,
                                                        _AttrDef,
                                                        &AttrDefFile,
                                                        &DataAttr);
-
-    // If this fails, there's something majorly wrong with this drive.
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -38,6 +36,12 @@ Volume::GetAttributeTypeFromName(_In_  PWSTR AttributeTypeName,
 
     AttrDefDataSize = DataAttr->NonResident.DataSize;
     Buffer = new(NtfsNonPagedPool) UCHAR[DataAttr->NonResident.DataSize];
+    if (!Buffer)
+    {
+        Status = STATUS_INSUFFICIENT_RESOURCES;
+        goto Done;
+    }
+
     AttrDefFile->CopyData(DataAttr,
                           Buffer,
                           &AttrDefDataSize,
@@ -68,100 +72,49 @@ Volume::GetAttributeTypeFromName(_In_  PWSTR AttributeTypeName,
 
 Done:
     delete AttrDefFile;
-    if (Buffer)
-        delete Buffer;
+    delete[] Buffer;
     return Status;
 }
 
 NTSTATUS
-Volume::GetADSPreference(_In_opt_ PWSTR FileNameQuery,
+Volume::GetADSPreference(_In_ PWSTR FileNameQuery,
                          _Out_ AttributeType* RequestedType,
                          _Out_ PWSTR* RequestedStream)
 {
-    NTSTATUS Status;
-    PWSTR ADSPtr, ADSTypePtr;
-    ULONG StreamNameLength;
-
     if (!FileNameQuery)
-    {
-        DPRINT1("FileNameQuery is NULL!\n");
-        return STATUS_NOT_FOUND;
-    }
+        return STATUS_INVALID_PARAMETER;
+
+    *RequestedType = TypeData;
+    *RequestedStream = NULL;
 
     // Check for alternate data stream
-    ADSPtr = wcschr(FileNameQuery, L':');
+    PWSTR ADSPtr = wcschr(FileNameQuery, L':');
+    if (!ADSPtr)
+        return STATUS_SUCCESS;
 
-    if (ADSPtr)
+    // A stream has the form filename:stream[:$TYPE].
+    ADSPtr++;
+    PWSTR ADSTypePtr = wcschr(ADSPtr, L':');
+    if (ADSTypePtr)
     {
-        /* This file request is for an alternate data stream.
-         * Format:
-         *     filename.ext:AttributeName:$AttributeType
-         * If the last element is missing, it is equivalent to
-         *     filename.ext:AttributeName:$DATA
-         */
-
-        // Go to the next character after the colon
-        ADSPtr++;
-        ADSTypePtr = wcschr(ADSPtr, L':');
-
-        if (ADSTypePtr)
+        NTSTATUS Status = GetAttributeTypeFromName(ADSTypePtr + 1, RequestedType);
+        if (!NT_SUCCESS(Status))
         {
-            ADSTypePtr++;
-
-            if (ADSPtr[0] == L':')
-            {
-                /* File requested is in this format:
-                 *     filename.ext::$ATTRIBUTE_NAME
-                 * Requested stream is NULL.
-                 */
-                *RequestedStream = NULL;
-            }
-
-            else
-            {
-                // Copy the requested stream name.
-                StreamNameLength = ADSTypePtr - ADSPtr - 1;
-                *RequestedStream = new(NtfsNonPagedPool) WCHAR[StreamNameLength + 1];
-                RtlCopyMemory(*RequestedStream,
-                              ADSPtr,
-                              StreamNameLength * sizeof(WCHAR));
-                (*RequestedStream)[StreamNameLength] = L'\0';
-            }
-
-            // Stream name is copied, get the attribute type
-            Status = GetAttributeTypeFromName(ADSTypePtr, RequestedType);
-
-            if (!NT_SUCCESS(Status))
-            {
-                // If we fail to find the attribute type, the name was invalid.
-                DPRINT1("Failed to find ADS attribute type!\n");
-                delete[] *RequestedStream;
-                *RequestedStream = NULL;
-                return STATUS_OBJECT_NAME_INVALID;
-            }
+            DPRINT1("Failed to find ADS attribute type!\n");
+            return STATUS_OBJECT_NAME_INVALID;
         }
 
-        else
-        {
-            // Copy the stream name
-            StreamNameLength = wcslen(ADSPtr);
-            *RequestedStream = new(NtfsNonPagedPool) WCHAR[StreamNameLength + 1];
-            RtlCopyMemory(*RequestedStream,
-                          ADSPtr,
-                          wcslen(ADSPtr) * sizeof(WCHAR));
-            (*RequestedStream)[StreamNameLength] = L'\0';
-
-            // No type specified, use $DATA
-            *RequestedType = TypeData;
-        }
+        // filename::$TYPE selects the unnamed attribute.
+        if (ADSTypePtr == ADSPtr)
+            return STATUS_SUCCESS;
     }
 
-    else
-    {
-        // This is a normal file.
-        *RequestedType = TypeData;
-        *RequestedStream = NULL;
-    }
+    SIZE_T StreamNameLength = ADSTypePtr ? ADSTypePtr - ADSPtr : wcslen(ADSPtr);
+    *RequestedStream = new(NtfsNonPagedPool) WCHAR[StreamNameLength + 1];
+    if (!*RequestedStream)
+        return STATUS_INSUFFICIENT_RESOURCES;
 
+    RtlCopyMemory(*RequestedStream, ADSPtr, StreamNameLength * sizeof(WCHAR));
+    (*RequestedStream)[StreamNameLength] = L'\0';
     return STATUS_SUCCESS;
 }

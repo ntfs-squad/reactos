@@ -18,10 +18,10 @@ NTSTATUS
 Volume::GetFreeClusters(_Out_ PLARGE_INTEGER FreeClusters)
 {
     NTSTATUS Status;
-    PFileRecord BitmapFile;
-    PAttribute BitmapData;
     ULONG BytesToRead;
-    PUCHAR BitmapBuffer;
+    PFileRecord BitmapFile = nullptr;
+    PAttribute BitmapData = nullptr;
+    PUCHAR BitmapBuffer = nullptr;
 
     // Note: $Bitmap is *always* non-resident on Windows.
 
@@ -31,31 +31,42 @@ Volume::GetFreeClusters(_Out_ PLARGE_INTEGER FreeClusters)
                                                        _Bitmap,
                                                        &BitmapFile,
                                                        &BitmapData);
-
     if (!NT_SUCCESS(Status))
         return Status;
 
     // Get the size of $Bitmap
-    BytesToRead = GetAttributeDataSize(BitmapData);
+    const ULONGLONG BitmapSize = GetAttributeDataSize(BitmapData);
+    if (!BitmapSize || BitmapSize > MAXULONG)
+    {
+        Status = STATUS_FILE_CORRUPT_ERROR;
+        goto Done;
+    }
 
     // Initialize bitmap buffer
-    BitmapBuffer = new(NtfsNonPagedPool) UCHAR[BytesToRead];
+    BitmapBuffer = new(NtfsNonPagedPool) UCHAR[BitmapSize];
+    if (!BitmapBuffer)
+    {
+        Status = STATUS_INSUFFICIENT_RESOURCES;
+        goto Done;
+    }
 
     // Copy attribute data into this buffer.
-    BitmapFile->CopyData(BitmapData,
-                         BitmapBuffer,
-                         &BytesToRead);
+    BytesToRead = static_cast<ULONG>(BitmapSize);
+    Status = BitmapFile->CopyData(BitmapData, BitmapBuffer, &BytesToRead);
+    if (!NT_SUCCESS(Status))
+        goto Done;
+    if (BytesToRead)
+    {
+        Status = STATUS_FILE_CORRUPT_ERROR;
+        goto Done;
+    }
 
-    BytesToRead = GetAttributeDataSize(BitmapData) - BytesToRead;
     FreeClusters->QuadPart = 0;
-
-    for (ULONG i = 0; i < BytesToRead; i++)
+    for (ULONG i = 0; i < BitmapSize; i++)
         FreeClusters->QuadPart += GetZerosFromByte(BitmapBuffer[i]);
 
-    Status = STATUS_SUCCESS;
-
-    // We're done! Time to cleanup.
-    delete BitmapBuffer;
+Done:
+    delete[] BitmapBuffer;
     delete BitmapFile;
     return Status;
 }

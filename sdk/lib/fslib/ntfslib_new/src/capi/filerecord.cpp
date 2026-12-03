@@ -11,22 +11,6 @@
 extern "C" {
 #endif
 
-PNtfsFileRecord
-NtfsFileRecordCreate(
-    _In_ void *Volume,
-    _In_ ULONG FileRecordSize)
-{
-    PVolume Vol = static_cast<PVolume>(Volume);
-
-    if (!Vol)
-        return nullptr;
-
-    if (FileRecordSize == 0)
-        return reinterpret_cast<PNtfsFileRecord>(new(NtfsNonPagedPool, TAG_FILE_RECORD) FileRecord(Vol));
-
-    return reinterpret_cast<PNtfsFileRecord>(new(NtfsNonPagedPool, TAG_FILE_RECORD) FileRecord(Vol, FileRecordSize));
-}
-
 void
 NtfsFileRecordDestroy(
     _In_opt_ PNtfsFileRecord Fr)
@@ -130,20 +114,6 @@ NtfsFileRecordUpdateResidentData(
     _In_ ULONGLONG Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->UpdateResidentData(TargetAttribute, Buffer, Length, Offset);
-}
-
-NTSTATUS
-NtfsFileRecordCommitFixup(
-    _In_ PNtfsFileRecord Fr)
-{
-    return reinterpret_cast<PFileRecord>(Fr)->CommitFixup();
-}
-
-NTSTATUS
-NtfsFileRecordApplyFixup(
-    _In_ PNtfsFileRecord Fr)
-{
-    return reinterpret_cast<PFileRecord>(Fr)->ApplyFixup();
 }
 
 #ifdef __cplusplus

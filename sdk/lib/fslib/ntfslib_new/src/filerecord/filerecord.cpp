@@ -8,18 +8,15 @@
 
 #include "ntfslib_new_internal.h"
 
-FileRecord::FileRecord(_In_ PVolume DiskVolume,
-                       _In_ ULONG FileRecordSize)
+FileRecord::FileRecord(_In_ PVolume DiskVolume)
 {
     // Save Volume pointer.
     this->DiskVolume = DiskVolume;
 
     // Initialize data buffer and header pointer.
-    Data = new(NtfsPagedPool, TAG_FILE_RECORD) UCHAR[FileRecordSize];
+    Data = new(NtfsPagedPool, TAG_FILE_RECORD) UCHAR[DiskVolume->MFT->FileRecordSize];
     Header = (PFileRecordHeader)Data;
 }
-
-FileRecord::FileRecord(_In_ PVolume DiskVolume) : FileRecord(DiskVolume, DiskVolume->MFT->FileRecordSize) { }
 
 FileRecord::~FileRecord()
 {

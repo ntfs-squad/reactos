@@ -317,11 +317,16 @@ int wmain(int argc, wchar_t* argv[])
         PrintLastError("Error obtaining MFT information");
         return 1;
     }
+    Status = NtfsVolumeGetFreeClusters(VolumeObject, &NtfsInformation.FreeClusters);
+    if (!NT_SUCCESS(Status))
+    {
+        PrintLastError("Error obtaining free cluster count");
+        return 1;
+    }
 
     NtfsInformation.VolumeSize = PartitionBootSector.SectorsInVolume * Device.BytesPerSector;
     NtfsInformation.SectorsPerCluster = PartitionBootSector.SectorsPerCluster;
     NtfsInformation.TotalClusters = PartitionBootSector.SectorsInVolume / PartitionBootSector.SectorsPerCluster;
-    NtfsVolumeGetFreeClusters(VolumeObject, &NtfsInformation.FreeClusters);
     NtfsInformation.BytesPerSector = Device.BytesPerSector;
     NtfsInformation.BytesPerCluster = Device.BytesPerSector * PartitionBootSector.SectorsPerCluster;
     NtfsInformation.ClustersPerMftRecord = PartitionBootSector.ClustersPerFileRecord;

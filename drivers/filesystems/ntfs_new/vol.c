@@ -44,24 +44,22 @@ NtfsGetSizeInfo(PDEVICE_OBJECT DeviceObject,
                 PFILE_FS_SIZE_INFORMATION Buffer,
                 PULONG Length)
 {
-    PNtfsVolume DiskVolume;
-
     if (*Length < sizeof(FILE_FS_SIZE_INFORMATION))
         return STATUS_BUFFER_OVERFLOW;
 
-    DiskVolume = ((PVolumeContextBlock)(DeviceObject->DeviceExtension))->DiskVolume;
-
+    PNtfsVolume DiskVolume = ((PVolumeContextBlock)(DeviceObject->DeviceExtension))->DiskVolume;
     if (!DiskVolume)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    NtfsVolumeGetFreeClusters(DiskVolume, &Buffer->AvailableAllocationUnits);
+    NTSTATUS Status = NtfsVolumeGetFreeClusters(DiskVolume, &Buffer->AvailableAllocationUnits);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
     Buffer->TotalAllocationUnits.QuadPart = NtfsVolumeGetClustersInVolume(DiskVolume);
     Buffer->SectorsPerAllocationUnit = NtfsVolumeGetSectorsPerCluster(DiskVolume);
     Buffer->BytesPerSector = NtfsVolumeGetBytesPerSector(DiskVolume);
-
     *Length -= sizeof(FILE_FS_SIZE_INFORMATION);
-
-    return STATUS_SUCCESS;
+    return Status;
 }
 
 static

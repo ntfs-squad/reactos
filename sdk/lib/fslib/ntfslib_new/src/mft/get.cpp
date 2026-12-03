@@ -23,7 +23,7 @@ MasterFileTable::GetFileRecord(
     if (MftMirrorPass && !IsFileRecordInMFTMirr(FileRecordNumber))
         return STATUS_INVALID_PARAMETER;
 
-    *File = new(NtfsPagedPool, TAG_MFT) FileRecord(DiskVolume, FileRecordSize);
+    *File = new(NtfsPagedPool, TAG_MFT) FileRecord(DiskVolume);
     BytesToRead = FileRecordSize;
 
     if (FileRecordNumber == _MFT)

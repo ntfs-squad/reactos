@@ -39,6 +39,7 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     PNtfsVolume DiskVolume;
     PNtfsMasterFileTable Mft;
     PNtfsFileRecord CurrentFile = NULL;
+    PAttribute DataAttr;
 
     if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
     {
@@ -231,6 +232,15 @@ InitializeFcb:
         goto Done;
     }
 
+    DataAttr = NtfsFileRecordGetAttribute(CurrentFile, FileCB->RequestedType, FileCB->RequestedStream);
+    if (!DataAttr && (FileCB->RequestedStream || FileCB->RequestedType != TypeData))
+    {
+        Status = STATUS_OBJECT_NAME_NOT_FOUND;
+        Information = FILE_DOES_NOT_EXIST;
+        NtfsDestroyFileContextBlock(Irp);
+        goto Done;
+    }
+
     /* Assume that this is the first file stream request.
      * For more details see:
      * https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ns-wdm-_section_object_pointers
@@ -277,7 +287,6 @@ InitializeFcb:
         // Use the CommonFCBHeader fields as the canonical CC_FILE_SIZES storage
         PCC_FILE_SIZES FileSizes = (PCC_FILE_SIZES)&FileCB->CommonFCBHeader.AllocationSize;
         // Initialize the common header sizes from attributes
-        PAttribute DataAttr = NtfsFileRecordGetAttribute(CurrentFile, TypeData, NULL);
         if (DataAttr)
         {
             if (DataAttr->IsNonResident)

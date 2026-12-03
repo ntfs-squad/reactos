@@ -251,7 +251,7 @@ public:
                _In_opt_ PNtfsConfiguration Configuration);
 
     NTSTATUS
-    GetADSPreference(_In_opt_ PWSTR FileNameQuery,
+    GetADSPreference(_In_ PWSTR FileNameQuery,
                      _Out_ AttributeType* RequestedType,
                      _Out_ PWSTR* RequestedStream);
 
@@ -274,8 +274,6 @@ public:
     PUCHAR Data = NULL;
 
     // ./filerecord.cpp
-    FileRecord(_In_ PVolume DiskVolume,
-               _In_ ULONG FileRecordSize);
     FileRecord(_In_ PVolume DiskVolume);
     ~FileRecord();
 
