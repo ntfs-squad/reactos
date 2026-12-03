@@ -209,7 +209,7 @@ MasterFileTable::IsFileRecordNumberInUse(_In_  ULONGLONG FileRecordNumber,
     NTSTATUS Status;
     USHORT Bitmask;
     UCHAR BitmapSection;
-    ULONG Size;
+    ULONGLONG Size;
 
     /* This code consistently fails an assertion:
      * .\drivers\storage\class\disk\disk.c(589): residualOffset == 0

@@ -18,7 +18,7 @@ NTSTATUS
 Volume::GetFreeClusters(_Out_ PLARGE_INTEGER FreeClusters)
 {
     NTSTATUS Status;
-    ULONG BytesToRead;
+    ULONGLONG BytesToRead;
     PFileRecord BitmapFile = nullptr;
     PAttribute BitmapData = nullptr;
     PUCHAR BitmapBuffer = nullptr;
@@ -36,7 +36,7 @@ Volume::GetFreeClusters(_Out_ PLARGE_INTEGER FreeClusters)
 
     // Get the size of $Bitmap
     const ULONGLONG BitmapSize = GetAttributeDataSize(BitmapData);
-    if (!BitmapSize || BitmapSize > MAXULONG)
+    if (!BitmapSize)
     {
         Status = STATUS_FILE_CORRUPT_ERROR;
         goto Done;
@@ -51,7 +51,7 @@ Volume::GetFreeClusters(_Out_ PLARGE_INTEGER FreeClusters)
     }
 
     // Copy attribute data into this buffer.
-    BytesToRead = static_cast<ULONG>(BitmapSize);
+    BytesToRead = BitmapSize;
     Status = BitmapFile->CopyData(BitmapData, BitmapBuffer, &BytesToRead);
     if (!NT_SUCCESS(Status))
         goto Done;
@@ -62,7 +62,7 @@ Volume::GetFreeClusters(_Out_ PLARGE_INTEGER FreeClusters)
     }
 
     FreeClusters->QuadPart = 0;
-    for (ULONG i = 0; i < BitmapSize; i++)
+    for (ULONGLONG i = 0; i < BitmapSize; i++)
         FreeClusters->QuadPart += GetZerosFromByte(BitmapBuffer[i]);
 
 Done:

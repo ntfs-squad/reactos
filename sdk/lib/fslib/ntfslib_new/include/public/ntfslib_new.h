@@ -272,7 +272,7 @@ NtfsFileRecordCopyData(
     _In_ AttributeType Type,
     _In_opt_ PWSTR Name,
     _In_ PUCHAR Buffer,
-    _Inout_ PULONG Length,
+    _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset);
 
 NTSTATUS
@@ -280,7 +280,7 @@ NtfsFileRecordCopyDataFromAttribute(
     _In_ NtfsFileRecord *FileRecord,
     _In_ PAttribute Attr,
     _In_ PUCHAR Buffer,
-    _Inout_ PULONG Length,
+    _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset);
 
 NTSTATUS

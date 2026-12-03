@@ -15,7 +15,7 @@ Volume::LoadUpcaseTable()
     PFileRecord UpCaseFile;
     PAttribute DataAttribute;
     PWCHAR Table = NULL;
-    ULONG BytesToCopy = NUMBER_OF_UPCASE_ENTRIES * sizeof(WCHAR);
+    ULONGLONG BytesToCopy = NUMBER_OF_UPCASE_ENTRIES * sizeof(WCHAR);
 
     // Find $UpCase file.
     Status = MFT->GetFileRecord(_UpCase, &UpCaseFile);

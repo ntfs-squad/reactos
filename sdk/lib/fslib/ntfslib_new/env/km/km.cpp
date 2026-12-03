@@ -136,7 +136,7 @@ static NTSTATUS
 AccessVolumeAligned(_In_ ULONG MajorFunction,
                     _In_ PNtfsDevice Device,
                     _In_ ULONGLONG Offset,
-                    _In_ ULONG Length,
+                    _In_ ULONGLONG Length,
                     _Inout_ PUCHAR Buffer)
 {
     PAGED_CODE();
@@ -222,7 +222,7 @@ static NTSTATUS
 AccessVolume(_In_ ULONG MajorFunction,
              _In_ PNtfsDevice Device,
              _In_ ULONGLONG Offset,
-             _In_ ULONG Length,
+             _In_ ULONGLONG Length,
              _Inout_ PUCHAR Buffer)
 {
     NTSTATUS Status;
@@ -318,7 +318,7 @@ NtfsAssertPagedCode(VOID)
 NTSTATUS
 NtfsReadVolume(_In_    PNtfsDevice Device,
                _In_    ULONGLONG Offset,
-               _In_    ULONG Length,
+               _In_    ULONGLONG Length,
                _Inout_ PUCHAR Buffer)
 {
     return AccessVolume(IRP_MJ_READ, Device, Offset, Length, Buffer);
@@ -327,7 +327,7 @@ NtfsReadVolume(_In_    PNtfsDevice Device,
 NTSTATUS
 NtfsWriteVolume(_In_    PNtfsDevice Device,
                 _In_    ULONGLONG Offset,
-                _In_    ULONG Length,
+                _In_    ULONGLONG Length,
                 _Inout_ PUCHAR Buffer)
 {
     return AccessVolume(IRP_MJ_WRITE, Device, Offset, Length, Buffer);

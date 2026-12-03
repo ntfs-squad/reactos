@@ -27,7 +27,7 @@ LogFileService::InitializeLFS()
 {
     NTSTATUS Status;
     PAttribute FileDataAttr;
-    ULONG LogFileSize;
+    ULONGLONG LogFileSize;
 
     // We don't need to initialize Lfs if the volume is readonly.
     ASSERT(!DiskVolume->Configuration.IsReadOnly);

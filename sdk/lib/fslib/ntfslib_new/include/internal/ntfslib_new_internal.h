@@ -83,13 +83,13 @@ NtfsAssertPagedCode(VOID);
 NTSTATUS
 NtfsReadVolume(_In_    PNtfsDevice Device,
                _In_    ULONGLONG Offset,
-               _In_    ULONG Length,
+               _In_    ULONGLONG Length,
                _Inout_ PUCHAR Buffer);
 
 NTSTATUS
 NtfsWriteVolume(_In_    PNtfsDevice Device,
                 _In_    ULONGLONG Offset,
-                _In_    ULONG Length,
+                _In_    ULONGLONG Length,
                 _Inout_ PUCHAR Buffer);
 
 #ifdef __cplusplus
@@ -289,13 +289,13 @@ public:
 
     // ./copy.cpp
     NTSTATUS CopyData(_In_ AttributeType Type,
-                      _In_ PWSTR Name,
+                      _In_opt_ PWSTR Name,
                       _In_ PUCHAR Buffer,
-                      _Inout_ PULONG Length,
+                      _Inout_ PULONGLONG Length,
                       _In_ ULONGLONG Offset = 0);
     NTSTATUS CopyData(_In_ PAttribute Attr,
                       _In_ PUCHAR Buffer,
-                      _Inout_ PULONG Length,
+                      _Inout_ PULONGLONG Length,
                       _In_ ULONGLONG Offset = 0);
 
     // ./write.cpp
