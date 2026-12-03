@@ -230,11 +230,6 @@ NtfsDirectoryLoadDirectory(
     _In_ PNtfsFileRecord File);
 
 /* FileRecord functions */
-PNtfsFileRecord
-NtfsFileRecordCreate(
-    _In_ void *DiskVolume,
-    _In_ ULONG FileRecordSize);
-
 void
 NtfsFileRecordDestroy(
     _In_opt_ NtfsFileRecord *FileRecord);
@@ -304,14 +299,6 @@ NtfsFileRecordUpdateResidentData(
     _In_ PUCHAR Buffer,
     _In_ PULONG Length,
     _In_ ULONGLONG Offset);
-
-NTSTATUS
-NtfsFileRecordCommitFixup(
-    _In_ NtfsFileRecord *FileRecord);
-
-NTSTATUS
-NtfsFileRecordApplyFixup(
-    _In_ NtfsFileRecord *FileRecord);
 
 /* Format functions */
 // NTSTATUS

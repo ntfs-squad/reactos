@@ -160,7 +160,7 @@ NtfsAssertPagedCode(VOID)
 #endif
 
 static NTSTATUS
-AccessVolumeAligned(_In_    HANDLE VolumeHandle,
+AccessVolumeAligned(_In_    PNtfsDevice Device,
                     _In_    ULONGLONG Offset,
                     _In_    ULONG Length,
                     _Inout_ PUCHAR Buffer,
@@ -168,9 +168,13 @@ AccessVolumeAligned(_In_    HANDLE VolumeHandle,
 {
     BOOL Result;
     DWORD BytesAccessed;
+    HANDLE VolumeHandle = static_cast<HANDLE>(Device->Internal);
 
     // Assert that the buffer is page aligned
-    ASSERT(reinterpret_cast<ULONG_PTR>(Buffer) % PAGE_SIZE == 0);
+    ASSERT(Device->BytesPerSector);
+    ASSERT(Offset % Device->BytesPerSector == 0);                 /* Offset is sector aligned */
+    ASSERT(Length % Device->BytesPerSector == 0);                 /* Length is sector aligned */
+    ASSERT(reinterpret_cast<ULONG_PTR>(Buffer) % PAGE_SIZE == 0); /* Buffer is page aligned */
 
     while (Length)
     {
@@ -196,47 +200,72 @@ AccessVolumeAligned(_In_    HANDLE VolumeHandle,
 }
 
 static NTSTATUS
-AccessVolume(_In_    HANDLE VolumeHandle,
+AccessVolume(_In_    PNtfsDevice Device,
              _In_    ULONGLONG Offset,
              _In_    ULONG Length,
              _Inout_ PUCHAR Buffer,
              _In_    BOOLEAN Write)
 {
     NTSTATUS Status;
-    PUCHAR TemporaryBuffer;
+    const ULONG BytesPerSector = Device->BytesPerSector;
 
     if (!Length)
         return STATUS_SUCCESS;
 
-    if (!Buffer)
+    if (!Buffer || !BytesPerSector)
         return STATUS_INVALID_PARAMETER;
 
-    // Optimization: if the buffer is already page aligned, we can call AccessVolumeAligned directly
-    if (reinterpret_cast<ULONG_PTR>(Buffer) % PAGE_SIZE == 0)
+    ULONGLONG AlignedOffset = Offset - (Offset % BytesPerSector);
+    ULONGLONG AlignedLength = ROUND_UP((ULONGLONG)(Offset % BytesPerSector) + Length, (ULONGLONG)BytesPerSector);
+    if (AlignedLength > MAXULONG)
+        return STATUS_INVALID_PARAMETER;
+
+    // Optimization: if the buffer is already aligned, we can call AccessVolumeAligned directly.
+    if (AlignedOffset == Offset
+        && AlignedLength == Length
+        && reinterpret_cast<ULONG_PTR>(Buffer) % PAGE_SIZE == 0)
     {
-        return AccessVolumeAligned(VolumeHandle, Offset, Length, Buffer, Write);
+        return AccessVolumeAligned(Device, Offset, Length, Buffer, Write);
     }
 
     // Buffer is not page aligned, create a temporary buffer that is page aligned.
-    TemporaryBuffer = static_cast<PUCHAR>(VirtualAlloc(NULL,
-                                                       Length,
-                                                       MEM_RESERVE | MEM_COMMIT,
-                                                       PAGE_READWRITE));
+    PUCHAR TemporaryBuffer = static_cast<PUCHAR>(VirtualAlloc(NULL,
+                                                              AlignedLength,
+                                                              MEM_RESERVE | MEM_COMMIT,
+                                                              PAGE_READWRITE));
     if (!TemporaryBuffer)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    // On write: copy the contents of the real buffer to the temporary one.
-    if (Write)
-        CopyMemory(TemporaryBuffer, Buffer, Length);
+    // Optimization: If we are writing to an already sector aligned region, we can skip the disk read.
+    if (Write
+        && AlignedOffset == Offset
+        && AlignedLength == Length)
+    {
+        goto Complete;
+    }
 
-    // Perform the aligned volume operation.
-    Status = AccessVolumeAligned(VolumeHandle, Offset, Length, TemporaryBuffer, Write);
+    // Fill the temporary buffer with an aligned read.
+    Status = AccessVolumeAligned(Device, AlignedOffset, AlignedLength, TemporaryBuffer, FALSE);
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    // On read: copy the contents of the temporary buffer into the real buffer.
+Complete:
     if (!Write)
-        CopyMemory(Buffer, TemporaryBuffer, Length);
+    {
+        CopyMemory(Buffer, TemporaryBuffer + (Offset - AlignedOffset), Length);
+    }
+    else /* Write */
+    {
+        RtlCopyMemory(TemporaryBuffer + (Offset % BytesPerSector),
+                      Buffer,
+                      Length);
+
+        Status = AccessVolumeAligned(Device,
+                                     AlignedOffset,
+                                     AlignedLength,
+                                     TemporaryBuffer,
+                                     Write);
+    }
 
 Done:
     DWORD Error = GetLastError();
@@ -255,7 +284,7 @@ NtfsReadVolume(_In_    PNtfsDevice Device,
                _In_    ULONG Length,
                _Inout_ PUCHAR Buffer)
 {
-    return AccessVolume(static_cast<HANDLE>(Device->Internal), Offset, Length, Buffer, FALSE);
+    return AccessVolume(Device, Offset, Length, Buffer, FALSE);
 }
 
 NTSTATUS
@@ -264,7 +293,7 @@ NtfsWriteVolume(_In_    PNtfsDevice Device,
                 _In_    ULONG Length,
                 _Inout_ PUCHAR Buffer)
 {
-    return AccessVolume(static_cast<HANDLE>(Device->Internal), Offset, Length, Buffer, TRUE);
+    return AccessVolume(Device, Offset, Length, Buffer, TRUE);
 }
 
 BOOLEAN
