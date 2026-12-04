@@ -21,7 +21,7 @@
 #include <debug.h>
 
 #define NTFS_DEBUG
-#include <ntfslib_new.h>
+#include <untfslib.h>
 #include <ntfs_km.h>
 #include "include/dispatch.h"
 #include "include/ctxblks.h"

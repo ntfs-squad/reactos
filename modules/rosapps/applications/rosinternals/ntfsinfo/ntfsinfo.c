@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <wchar.h>
 #include <ntfs_um.h>
-#include <ntfslib_new.h>
+#include <untfslib.h>
 
 typedef struct _NTFS_INFORMATION
 {

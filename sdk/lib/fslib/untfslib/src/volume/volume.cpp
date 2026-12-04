@@ -1,0 +1,230 @@
+/*
+ * PROJECT:     ReactOS Kernel
+ * LICENSE:     MIT (https://spdx.org/licenses/MIT)
+ * PURPOSE:     NTFS filesystem driver
+ * COPYRIGHT:   Copyright 2024 Carl Bialorucki <carl.bialorucki@reactos.org>
+ *              Copyright 2024 Justin Miller <justin.miller@reactos.org>
+ */
+
+#include "untfslib_internal.h"
+
+EXTERN_C
+NTSTATUS
+NtfsProbePartition(
+    _In_      PNtfsDevice Device,
+    _In_opt_  PNtfsConfiguration Configuration,
+    _Out_opt_ PNtfsVolume* VolumeOut,
+    _Out_opt_ PBootSector BootSectorOut)
+{
+    NTSTATUS Status;
+    BootSector PartitionBootSector;
+
+    if (!Device)
+        return STATUS_INVALID_PARAMETER;
+
+    const ULONG BytesPerSector = Device->BytesPerSector;
+
+    // TODO: Check backup boot sector in failure states
+
+    // Check bytes per sector.
+    if (BytesPerSector != 512 && BytesPerSector != 4096)
+    {
+        /* NOTE: Per Microsoft's documentation, bytes per sector can either be 4096 bytes or 512 bytes.
+         * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-iobuildsynchronousfsdrequest
+         */
+        DPRINT1("Volume has invalid sector size! (%ld bytes)\n", BytesPerSector);
+        return STATUS_UNRECOGNIZED_VOLUME;
+    }
+
+    // Get partition boot sector
+    Status = NtfsReadVolume(Device, 0, sizeof(PartitionBootSector), (PUCHAR)&PartitionBootSector);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    // Check if OEM_ID is "NTFS    ".
+    if (RtlCompareMemory(PartitionBootSector.OEM_ID, "NTFS    ", 8) != 8)
+    {
+        DPRINT1("Failed with NTFS identifier: [%.8s]\n", PartitionBootSector.OEM_ID);
+        return STATUS_UNRECOGNIZED_VOLUME;
+    }
+
+    // Check if Reserved0 is NULL.
+    for (INT i = 0; i < 7; i++)
+    {
+        if (PartitionBootSector.Reserved0[i] != 0)
+        {
+            DPRINT1("Failed in field Reserved0: [%.7s]\n", PartitionBootSector.Reserved0);
+            return STATUS_UNRECOGNIZED_VOLUME;
+        }
+    }
+
+#if 0
+    // Check if Reserved3 is NULL. TODO: Why doesn't this check work?
+    for (i = 0; i < 7; i++)
+    {
+        if (PartitionBootSector->Reserved3[i] != 0)
+        {
+            DPRINT1("Failed in field Reserved3: [%.7s]\n", PartitionBootSector->Reserved3);
+            return STATUS_UNRECOGNIZED_VOLUME;
+        }
+    }
+#endif
+
+    // Check cluster size.
+    const ULONG ClusterSize = PartitionBootSector.BytesPerSector * PartitionBootSector.SectorsPerCluster;
+    if (ClusterSize != 512 && ClusterSize != 1024 &&
+        ClusterSize != 2048 && ClusterSize != 4096 &&
+        ClusterSize != 8192 && ClusterSize != 16384 &&
+        ClusterSize != 32768 && ClusterSize != 65536)
+    {
+        DPRINT1("Cluster size failed: %hu, %hu, %hu\n",
+                PartitionBootSector.BytesPerSector,
+                PartitionBootSector.SectorsPerCluster,
+                ClusterSize);
+        return STATUS_UNRECOGNIZED_VOLUME;
+    }
+
+    /* We are NTFS. */
+    Status = STATUS_SUCCESS;
+#ifdef NTFS_DEBUG
+    PrintNTFSBootSector(&PartitionBootSector);
+#endif
+
+    if (VolumeOut)
+    {
+        PVolume VolumeObject = new(NtfsNonPagedPool) Volume();
+        if (!VolumeObject)
+            return STATUS_INSUFFICIENT_RESOURCES;
+
+        VolumeObject->Device = *Device;
+        Status = VolumeObject->Initialize(&PartitionBootSector, Configuration);
+        if (!NT_SUCCESS(Status) && Status != STATUS_LOG_BLOCK_VERSION)
+        {
+            DPRINT1("Failed to initialize volume object! (Status %lx)\n", Status);
+            delete VolumeObject;
+            return Status;
+        }
+        *VolumeOut = (PNtfsVolume)VolumeObject;
+    }
+
+    if (BootSectorOut)
+        *BootSectorOut = PartitionBootSector;
+
+    return Status;
+}
+
+Volume::~Volume()
+{
+    delete MFT;
+    delete[] UpcaseTable;
+    delete LFS;
+}
+
+NTSTATUS
+Volume::Initialize(
+    _In_ const BootSector* PartitionBootSector,
+    _In_opt_ PNtfsConfiguration Configuration)
+{
+    NTSTATUS Status;
+    PVolumeInformationEx VolumeInfo;
+    PAttribute VolumeInfoAttribute;
+    PFileRecord VolumeFile = NULL;
+
+    if (Configuration)
+    {
+        // Copy the configuration into the Volume object.
+        this->Configuration = *Configuration;
+    }
+    else
+    {
+        // Set default configuration
+        this->Configuration.IsReadOnly = TRUE;
+        this->Configuration.MftZoneReservation = 1;
+        this->Configuration.ShowHiddenMetadataFiles = FALSE;
+        this->Configuration.UseLegacyMftZoneScaling = FALSE;
+    }
+
+    // Pull in relevant information from the boot sector.
+    BytesPerSector = PartitionBootSector->BytesPerSector;
+    SectorsPerCluster = PartitionBootSector->SectorsPerCluster;
+    ClustersInVolume = (PartitionBootSector->SectorsInVolume) / (PartitionBootSector->SectorsPerCluster);
+    ClustersPerIndexRecord = PartitionBootSector->ClustersPerIndexRecord;
+    SerialNumber = PartitionBootSector->SerialNumber;
+
+    // Check for signs of corruption based on invalid boot sector information.
+    if ((BytesPerSector != 512 && BytesPerSector != 4096)
+        || BytesPerIndexRecord(this) < sizeof(IndexBuffer))
+    {
+        // TODO: Check backup boot sector and try to continue.
+        __debugbreak();
+    }
+
+    // Initialize Master File Table
+    MFT = new(NtfsPagedPool, TAG_MFT) MasterFileTable(this,
+                                                  PartitionBootSector->MFTLCN,
+                                                  PartitionBootSector->MFTMirrLCN,
+                                                  PartitionBootSector->ClustersPerFileRecord);
+    if (!MFT)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+    Status = MFT->InitializeMft();
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    // Get the NTFS Major and Minor versions from $Volume.
+    Status = MFT->GetFileAttributeFromFileRecordNumber(TypeVolumeInformation,
+                                                       NULL,
+                                                       _Volume,
+                                                       &VolumeFile,
+                                                       &VolumeInfoAttribute);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    // Get version information
+    VolumeInfo = (PVolumeInformationEx)GetResidentDataPointer(VolumeInfoAttribute);
+    Version.MajorVersion = VolumeInfo->MajorVersion;
+    Version.MinorVersion = VolumeInfo->MinorVersion;
+    DPRINT1("NTFS Version %ld.%ld\n", Version.MajorVersion, Version.MinorVersion);
+
+    // Attempt to load the Upcase Table
+    UpcaseStatus = LoadUpcaseTable();
+
+    // Optimization: if we are read only, we are done
+    if (this->Configuration.IsReadOnly)
+        return Status;
+
+    // Initialize Log File Service
+    LFS = new(NtfsPagedPool, TAG_LOG_FILE_SERVICE) LogFileService(this);
+    if (!LFS)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+    Status = LFS->InitializeLFS();
+    if (!NT_SUCCESS(Status))
+    {
+        DPRINT1("There was an issue initializing LFS. Opening disk as readonly.\n");
+        delete LFS;
+        LFS = nullptr;
+        this->Configuration.IsReadOnly = TRUE;
+    }
+
+    return Status;
+}
+
+NTSTATUS
+Volume::ReadVolume(_In_    ULONGLONG Offset,
+                   _In_    ULONG Length,
+                   _Inout_ PUCHAR Buffer)
+{
+    return NtfsReadVolume(&Device, Offset, Length, Buffer);
+}
+
+NTSTATUS
+Volume::WriteVolume(_In_    ULONGLONG Offset,
+                    _In_    ULONG Length,
+                    _Inout_ PUCHAR Buffer)
+{
+    if (Configuration.IsReadOnly)
+        return STATUS_MEDIA_WRITE_PROTECTED;
+
+    return NtfsWriteVolume(&Device, Offset, Length, Buffer);
+}
