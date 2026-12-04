@@ -22,5 +22,4 @@ target_sources(untfslib PRIVATE
     volume/mft/get.cpp
     volume/mft/mft.cpp
     volume/format.cpp
-    volume/volume.cpp
-    util.cpp)
+    volume/volume.cpp)

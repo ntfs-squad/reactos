@@ -25,8 +25,7 @@ typedef struct BTreeKey
     ~BTreeKey()
     {
         delete ChildNode;
-        if (Entry)
-            NtfsFreePool(Entry);
+        delete[] reinterpret_cast<PUCHAR>(Entry);
     }
 
     bool IsLastEntry() const { return (Entry->Flags & INDEX_ENTRY_END) != 0; }

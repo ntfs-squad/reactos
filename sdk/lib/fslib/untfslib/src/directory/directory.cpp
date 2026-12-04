@@ -20,14 +20,15 @@ Directory::CreateNode(_In_ PFileRecord File,
                   reinterpret_cast<PUCHAR>(ParentKey->Entry) + ParentKey->Entry->EntryLength - sizeof(Vcn),
                   sizeof(Vcn));
 
-    PIndexBuffer Buffer = static_cast<PIndexBuffer>(NtfsAllocatePoolWithTag(NtfsPagedPool, RecordSize, TAG_BTREE));
-    if (!Buffer)
+    PUCHAR BufferData = new(NtfsPagedPool, TAG_BTREE) UCHAR[RecordSize];
+    if (!BufferData)
         return STATUS_INSUFFICIENT_RESOURCES;
 
+    PIndexBuffer Buffer = reinterpret_cast<PIndexBuffer>(BufferData);
     ULONGLONG BytesRemaining = RecordSize;
     // TODO: Check the directory bitmap before loading this index record.
     Status = File->CopyData(IndexAllocation,
-                            reinterpret_cast<PUCHAR>(Buffer),
+                            BufferData,
                             &BytesRemaining,
                             GetAllocationOffsetFromVCN(Vcn));
     if (BytesRemaining && NT_SUCCESS(Status))
@@ -57,7 +58,7 @@ Directory::CreateNode(_In_ PFileRecord File,
                              ParentKey->ChildNode, ParentKey);
 
 Done:
-    NtfsFreePool(Buffer);
+    delete[] BufferData;
     return Status;
 }
 
@@ -135,11 +136,11 @@ Directory::LoadNodeEntries(_In_ PFileRecord File,
         *Next = Key;
         Next = &Key->NextKey;
         Key->ParentNodeKey = ParentKey;
-        Key->Entry = static_cast<PIndexEntry>(NtfsAllocatePoolWithTag(
-            ParentKey ? NtfsPagedPool : NtfsNonPagedPool, Entry->EntryLength, TAG_BTREE));
-        if (!Key->Entry)
+        PUCHAR EntryData = new(NtfsPagedPool, TAG_BTREE) UCHAR[Entry->EntryLength];
+        if (!EntryData)
             return STATUS_INSUFFICIENT_RESOURCES;
-        RtlCopyMemory(Key->Entry, Entry, Entry->EntryLength);
+        Key->Entry = reinterpret_cast<PIndexEntry>(EntryData);
+        RtlCopyMemory(EntryData, Entry, Entry->EntryLength);
 
         if (HasChild)
         {

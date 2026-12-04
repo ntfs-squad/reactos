@@ -11,9 +11,48 @@
 #include <ntfs_km.h>
 #include "untfslib_internal.h"
 
-#ifndef TAG_NTFS
-#define TAG_NTFS 'NTFS'
+void* __cdecl operator new(size_t Size, NTFS_POOL PoolType, ULONG Tag) noexcept
+{
+    Size = (Size != 0) ? Size : 1;
+    void* Object = ExAllocatePoolWithTag((POOL_TYPE)PoolType, Size, Tag);
+#if DBG
+    if (Object)
+        RtlFillMemory(Object, Size, 0xCD);
 #endif
+    return Object;
+}
+
+void* __cdecl operator new(size_t Size, NTFS_POOL PoolType) noexcept
+{
+    return ::operator new(Size, PoolType, TAG_NTFS);
+}
+
+void* __cdecl operator new[](size_t Size, NTFS_POOL PoolType, ULONG Tag) noexcept
+{
+    return ::operator new(Size, PoolType, Tag);
+}
+
+void* __cdecl operator new[](size_t Size, NTFS_POOL PoolType) noexcept
+{
+    return ::operator new(Size, PoolType, TAG_NTFS);
+}
+
+void __cdecl operator delete(void* Object)
+{
+    if (Object)
+        ExFreePool(Object);
+}
+
+void __cdecl operator delete(void* Object, size_t Size)
+{
+    UNREFERENCED_PARAMETER(Size);
+    ::operator delete(Object);
+}
+
+void __cdecl operator delete[](void* Object)
+{
+    ::operator delete(Object);
+}
 
 /* We can only transfer what can be represented in one MDL at a time. The
  * maximum size that can be represented in one MDL varies by NT version and
@@ -39,33 +78,6 @@
 #define MAX_BYTES_PER_MDL ((ULONG)((1ULL << 31) - PAGE_SIZE))
 #else
 #define MAX_BYTES_PER_MDL ((ULONG)((1ULL << 32) - PAGE_SIZE))
-#endif
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-void*
-NtfsAllocatePoolWithTag(NTFS_POOL PoolType, size_t Size, ULONG Tag)
-{
-    return ExAllocatePoolWithTag((POOL_TYPE)PoolType, Size, Tag);
-}
-
-void NtfsFreePool(void* pObject)
-{
-    ExFreePool(pObject);
-}
-
-void
-NtfsFillMemory(_In_ PVOID Buffer,
-               _In_ size_t Size,
-               _In_ UCHAR Value)
-{
-    RtlFillMemory(Buffer, Size, Value);
-}
-
-#ifdef __cplusplus
-}
 #endif
 
 NTSTATUS
