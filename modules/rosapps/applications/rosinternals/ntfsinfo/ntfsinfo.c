@@ -192,14 +192,14 @@ HANDLE OpenFromNtNativePath(const WCHAR *NtPath)
                        NULL);
 }
 
-ULONGLONG NtfsInfoGetFileSize(PNtfsMasterFileTable Mft, ULONG Frn)
+ULONGLONG NtfsInfoGetFileSize(PNtfsVolume Volume, ULONG Frn)
 {
     NTSTATUS Status;
     PNtfsFileRecord FileRecord;
     PFileNameEx FileNameAttrib;
     ULONGLONG FileSize;
 
-    Status = NtfsMasterFileTableGetFileRecord(Mft, Frn, &FileRecord);
+    Status = NtfsVolumeGetFileRecord(Volume, Frn, &FileRecord);
     if (!NT_SUCCESS(Status))
         return 0;
 
@@ -256,7 +256,6 @@ int wmain(int argc, wchar_t* argv[])
     NtfsDevice Device;
     const BOOL NoBanner = (argc > 1) && (_wcsicmp(argv[1], L"-nobanner") == 0);
     PNtfsVolume VolumeObject;
-    PNtfsMasterFileTable Mft;
     NtfsMasterFileTableInfo MftInfo;
     BootSector PartitionBootSector;
     NtfsConfiguration NtfsConfiguration;
@@ -306,12 +305,11 @@ int wmain(int argc, wchar_t* argv[])
     /* TODO: What we probably want is a couple calls to get this info
      * Maybe:
      *    NTSTATUS NtfsVolumeGetInfo(PNtfsVolume, &InfoStruct);
-     *    NTSTATUS NtfsMasterFileTableGetInfo(PNtfsMasterFileTable, &InfoStruct2);
+     *    NTSTATUS NtfsVolumeGetMftInformation(PNtfsVolume, &InfoStruct2);
      *
      */
 
-    Mft = NtfsVolumeGetMft(VolumeObject);
-    Status = NtfsMasterFileTableGetMftInformation(Mft, &MftInfo);
+    Status = NtfsVolumeGetMftInformation(VolumeObject, &MftInfo);
     if (!NT_SUCCESS(Status))
     {
         PrintLastError("Error obtaining MFT information");
@@ -330,21 +328,21 @@ int wmain(int argc, wchar_t* argv[])
     NtfsInformation.BytesPerSector = Device.BytesPerSector;
     NtfsInformation.BytesPerCluster = Device.BytesPerSector * PartitionBootSector.SectorsPerCluster;
     NtfsInformation.ClustersPerMftRecord = PartitionBootSector.ClustersPerFileRecord;
-    NtfsInformation.MftSize = NtfsInfoGetFileSize(Mft, _MFT);
+    NtfsInformation.MftSize = NtfsInfoGetFileSize(VolumeObject, _MFT);
     NtfsInformation.MftStartCluster = MftInfo.MFTLCN;
     NtfsInformation.MftZoneStartCluster = MftInfo.MFTLCN;
     NtfsInformation.MftZoneEndCluster = MftInfo.MFTZoneEndLCN;
     NtfsInformation.MftMirrorStartCluster = MftInfo.MFTMirrLCN;
-    NtfsInformation._MftSize =     NtfsInfoGetFileSize(Mft, _MFT);
-    NtfsInformation._MftMirrSize = NtfsInfoGetFileSize(Mft, _MFTMirr);
-    NtfsInformation._LogFileSize = NtfsInfoGetFileSize(Mft, _LogFile);
-    NtfsInformation._VolumeSize =  NtfsInfoGetFileSize(Mft, _Volume);
-    NtfsInformation._AttrDefSize = NtfsInfoGetFileSize(Mft, _AttrDef);
-    NtfsInformation._DotSize =     NtfsInfoGetFileSize(Mft, _Root);
-    NtfsInformation._BitmapSize =  NtfsInfoGetFileSize(Mft, _Bitmap);
-    NtfsInformation._BootSize =    NtfsInfoGetFileSize(Mft, _Boot);
-    NtfsInformation._BadClusSize = NtfsInfoGetFileSize(Mft, _BadClus);
-    NtfsInformation._UpCaseSize =  NtfsInfoGetFileSize(Mft, _UpCase);
+    NtfsInformation._MftSize =     NtfsInfoGetFileSize(VolumeObject, _MFT);
+    NtfsInformation._MftMirrSize = NtfsInfoGetFileSize(VolumeObject, _MFTMirr);
+    NtfsInformation._LogFileSize = NtfsInfoGetFileSize(VolumeObject, _LogFile);
+    NtfsInformation._VolumeSize =  NtfsInfoGetFileSize(VolumeObject, _Volume);
+    NtfsInformation._AttrDefSize = NtfsInfoGetFileSize(VolumeObject, _AttrDef);
+    NtfsInformation._DotSize =     NtfsInfoGetFileSize(VolumeObject, _Root);
+    NtfsInformation._BitmapSize =  NtfsInfoGetFileSize(VolumeObject, _Bitmap);
+    NtfsInformation._BootSize =    NtfsInfoGetFileSize(VolumeObject, _Boot);
+    NtfsInformation._BadClusSize = NtfsInfoGetFileSize(VolumeObject, _BadClus);
+    NtfsInformation._UpCaseSize =  NtfsInfoGetFileSize(VolumeObject, _UpCase);
     PrintNtfsInformation(&NtfsInformation);
 
     return 0;

@@ -202,12 +202,6 @@ typedef NtfsDirectory* PNtfsDirectory;
 typedef struct NtfsFileRecord NtfsFileRecord;
 typedef NtfsFileRecord* PNtfsFileRecord;
 
-typedef struct NtfsLogFileService NtfsLogFileService;
-typedef NtfsLogFileService* PNtfsLogFileService;
-
-typedef struct NtfsMasterFileTable NtfsMasterFileTable;
-typedef NtfsMasterFileTable* PNtfsMasterFileTable;
-
 typedef struct NtfsVolume NtfsVolume;
 typedef NtfsVolume* PNtfsVolume;
 
@@ -232,19 +226,19 @@ NtfsDirectoryLoadDirectory(
 /* FileRecord functions */
 void
 NtfsFileRecordDestroy(
-    _In_opt_ NtfsFileRecord *FileRecord);
+    _In_opt_ NtfsFileRecord* FileRecord);
 
 PFileRecordHeader
 NtfsFileRecordGetHeader(
-    _In_ NtfsFileRecord *FileRecord);
+    _In_ NtfsFileRecord* FileRecord);
 
 PUCHAR
 NtfsFileRecordGetData(
-    _In_ NtfsFileRecord *FileRecord);
+    _In_ NtfsFileRecord* FileRecord);
 
 PAttribute
 NtfsFileRecordGetAttribute(
-    _In_ NtfsFileRecord *FileRecord,
+    _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
     _In_opt_ PWSTR Name);
 
@@ -253,22 +247,22 @@ NtfsFileRecordGetAttributeData(
     _In_     PNtfsFileRecord Fr,
     _In_     AttributeType Type,
     _In_opt_ PWSTR Name,
-    _Out_    PUCHAR *Data);
+    _Out_    PUCHAR* Data);
 
 PDataRun
 NtfsFileRecordFindNonResidentDataFromAttribute(
-    _In_ NtfsFileRecord *FileRecord,
+    _In_ NtfsFileRecord* FileRecord,
     _In_ PAttribute DataAttr);
 
 PDataRun
 NtfsFileRecordFindNonResidentData(
-    _In_ NtfsFileRecord *FileRecord,
+    _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
     _In_opt_ PWSTR Name);
 
 NTSTATUS
 NtfsFileRecordCopyData(
-    _In_ NtfsFileRecord *FileRecord,
+    _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
     _In_opt_ PWSTR Name,
     _In_ PUCHAR Buffer,
@@ -277,7 +271,7 @@ NtfsFileRecordCopyData(
 
 NTSTATUS
 NtfsFileRecordCopyDataFromAttribute(
-    _In_ NtfsFileRecord *FileRecord,
+    _In_ NtfsFileRecord* FileRecord,
     _In_ PAttribute Attr,
     _In_ PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
@@ -285,7 +279,7 @@ NtfsFileRecordCopyDataFromAttribute(
 
 NTSTATUS
 NtfsFileRecordWriteFileData(
-    _In_ NtfsFileRecord *FileRecord,
+    _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType AttrType,
     _In_opt_ PWSTR StreamName,
     _In_ PUCHAR Buffer,
@@ -294,7 +288,7 @@ NtfsFileRecordWriteFileData(
 
 NTSTATUS
 NtfsFileRecordUpdateResidentData(
-    _In_ NtfsFileRecord *FileRecord,
+    _In_ NtfsFileRecord* FileRecord,
     _In_ PAttribute TargetAttribute,
     _In_ PUCHAR Buffer,
     _In_ PULONG Length,
@@ -303,30 +297,6 @@ NtfsFileRecordUpdateResidentData(
 /* Format functions */
 // NTSTATUS
 // NtfsFormatPartition();
-
-/* LFS functions */
-VOID
-NtfsLogFileServiceGetClientVersion(
-    _In_ PNtfsLogFileService Lfs,
-    _Out_ PNtfsLfsClientVersion ClientVersion);
-
-/* MFT functions */
-NTSTATUS
-NtfsMasterFileTableGetMftInformation(
-    _In_ PNtfsMasterFileTable Mft,
-    _Out_ PNtfsMasterFileTableInfo MftInformation);
-
-NTSTATUS
-NtfsMasterFileTableGetFileRecordFromQuery(
-    _In_ PNtfsMasterFileTable Mft,
-    _In_ PWCHAR Query,
-    _Out_ PNtfsFileRecord* File);
-
-NTSTATUS
-NtfsMasterFileTableGetFileRecord(
-    _In_  PNtfsMasterFileTable Mft,
-    _In_  ULONGLONG FileRecordNumber,
-    _Out_ PNtfsFileRecord* File);
 
 typedef struct _NtfsDevice
 {
@@ -363,13 +333,27 @@ NtfsVolumeGetFreeClusters(
     _In_ PNtfsVolume DiskVolume,
     _Out_ PLARGE_INTEGER FreeClusters);
 
-PNtfsLogFileService
-NtfsVolumeGetLFS(
-    _In_ PNtfsVolume DiskVolume);
+NTSTATUS
+NtfsVolumeGetLfsClientVersion(
+    _In_ PNtfsVolume DiskVolume,
+    _Out_ PNtfsLfsClientVersion ClientVersion);
 
-PNtfsMasterFileTable
-NtfsVolumeGetMft(
-    _In_ PNtfsVolume DiskVolume);
+NTSTATUS
+NtfsVolumeGetMftInformation(
+    _In_ PNtfsVolume DiskVolume,
+    _Out_ PNtfsMasterFileTableInfo MftInformation);
+
+NTSTATUS
+NtfsVolumeGetFileRecord(
+    _In_ PNtfsVolume DiskVolume,
+    _In_ ULONGLONG FileRecordNumber,
+    _Out_ PNtfsFileRecord* File);
+
+NTSTATUS
+NtfsVolumeGetFileRecordFromQuery(
+    _In_ PNtfsVolume DiskVolume,
+    _In_ PWCHAR Query,
+    _Out_ PNtfsFileRecord* File);
 
 VOID
 NtfsVolumeGetVersion(
@@ -408,5 +392,5 @@ NtfsVolumeSetVolumeLabel(
 // NTFS C++ Classes
 // =========================
 #ifdef __cplusplus
-// TODO: Add Pimpl classes for Volume, MasterFileTable, LogFileService, Directory, FileRecord.
+// TODO: Add Pimpl classes for Volume, Directory, FileRecord.
 #endif

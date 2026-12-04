@@ -10,7 +10,7 @@
 
 #define clamp(x, min, max) ((x) < (min) ? (min) : ((x) > (max) ? (max) : (x)))
 
-MasterFileTable::MasterFileTable(
+Volume::MasterFileTable::MasterFileTable(
     _In_ PVolume TargetVolume,
     _In_ UINT64 MFTLCN,
     _In_ UINT64 MFTMirrLCN,
@@ -31,14 +31,15 @@ MasterFileTable::MasterFileTable(
     MFTZoneEndLCN = CalculateMftZoneEndLCN();
 }
 
-MasterFileTable::~MasterFileTable()
+Volume::MasterFileTable::~MasterFileTable()
 {
     delete MFTFile;
     delete MFTMirrFile;
 }
 
 NTSTATUS
-MasterFileTable::InitializeMft(_In_ BOOL AttemptedMftRecovery)
+Volume::MasterFileTable::InitializeMft(
+    _In_ BOOL AttemptedMftRecovery)
 {
     NTSTATUS Status;
 
@@ -83,7 +84,7 @@ Done:
 }
 
 NTSTATUS
-MasterFileTable::AttemptMftRecovery()
+Volume::MasterFileTable::AttemptMftRecovery()
 {
     // This was called because either $MFT or $MFTMirr is corrupt.
     __debugbreak();
@@ -91,7 +92,7 @@ MasterFileTable::AttemptMftRecovery()
 }
 
 ULONGLONG
-MasterFileTable::CalculateMftZoneEndLCN()
+Volume::MasterFileTable::CalculateMftZoneEndLCN()
 {
     /* Calculate MFTZoneEndLCN
      *
@@ -146,7 +147,8 @@ MasterFileTable::CalculateMftZoneEndLCN()
 }
 
 NTSTATUS
-MasterFileTable::WriteFileRecordToMFT(_In_ PFileRecord File)
+Volume::MasterFileTable::WriteFileRecordToMFT(
+    _In_ PFileRecord File)
 {
     NTSTATUS Status;
     LARGE_INTEGER FileRecordOffset;
@@ -155,7 +157,6 @@ MasterFileTable::WriteFileRecordToMFT(_In_ PFileRecord File)
 
     // Insert the fixup array into the file record in memory.
     Status = File->Fixup(Commit);
-
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to commit fixup! (Status: 0x%X)\n", Status);
@@ -208,8 +209,9 @@ MasterFileTable::WriteFileRecordToMFT(_In_ PFileRecord File)
 }
 
 NTSTATUS
-MasterFileTable::IsFileRecordNumberInUse(_In_  ULONGLONG FileRecordNumber,
-                                         _Out_ PBOOLEAN InUse)
+Volume::MasterFileTable::IsFileRecordNumberInUse(
+    _In_  ULONGLONG FileRecordNumber,
+    _Out_ PBOOLEAN InUse)
 {
 #if 0
     NTSTATUS Status;

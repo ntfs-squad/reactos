@@ -8,13 +8,14 @@
 
 #include "untfslib_internal.h"
 
-FileRecord::FileRecord(_In_ PVolume DiskVolume)
+FileRecord::FileRecord(
+    _In_ PVolume DiskVolume)
 {
     // Save Volume pointer.
     this->DiskVolume = DiskVolume;
 
     // Initialize data buffer and header pointer.
-    Data = new(NtfsPagedPool, TAG_FILE_RECORD) UCHAR[DiskVolume->MFT->FileRecordSize];
+    Data = new(NtfsPagedPool, TAG_FILE_RECORD) UCHAR[DiskVolume->GetFileRecordSize()];
     Header = (PFileRecordHeader)Data;
 }
 
@@ -25,11 +26,13 @@ FileRecord::~FileRecord()
 }
 
 NTSTATUS
-FileRecord::Fixup(_In_ FixupAction Action)
+FileRecord::Fixup(
+    _In_ FixupAction Action)
 {
-    if (Header->AllocatedSize != DiskVolume->MFT->FileRecordSize)
+    const UINT FileRecordSize = DiskVolume->GetFileRecordSize();
+    if (Header->AllocatedSize != FileRecordSize)
         return STATUS_FILE_CORRUPT_ERROR;
 
-    return FixupWorker(DiskVolume->MFT->FileRecordSize,
+    return FixupWorker(FileRecordSize,
                        &(Header->Header), Action, "FILE");
 }

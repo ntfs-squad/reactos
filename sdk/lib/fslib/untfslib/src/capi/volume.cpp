@@ -37,6 +37,22 @@ NtfsVolumeGetClustersInVolume(
     return reinterpret_cast<PVolume>(DiskVolume)->ClustersInVolume;
 }
 
+NTSTATUS
+NtfsVolumeGetLfsClientVersion(
+    _In_ PNtfsVolume DiskVolume,
+    _Out_ PNtfsLfsClientVersion ClientVersion)
+{
+    return reinterpret_cast<PVolume>(DiskVolume)->GetLfsClientVersion(ClientVersion);
+}
+
+NTSTATUS
+NtfsVolumeGetMftInformation(
+    _In_ PNtfsVolume DiskVolume,
+    _Out_ PNtfsMasterFileTableInfo MftInformation)
+{
+    return reinterpret_cast<PVolume>(DiskVolume)->GetMftInformation(MftInformation);
+}
+
 ULONGLONG
 NtfsVolumeGetSize(
     _In_ PNtfsVolume DiskVolume)
@@ -47,27 +63,31 @@ NtfsVolumeGetSize(
 }
 
 NTSTATUS
+NtfsVolumeGetFileRecord(
+    _In_  PNtfsVolume DiskVolume,
+    _In_  ULONGLONG FileRecordNumber,
+    _Out_ PNtfsFileRecord* File)
+{
+    return reinterpret_cast<PVolume>(DiskVolume)->GetFileRecord(FileRecordNumber,
+                                                                reinterpret_cast<PFileRecord*>(File));
+}
+
+NTSTATUS
+NtfsVolumeGetFileRecordFromQuery(
+    _In_ PNtfsVolume DiskVolume,
+    _In_ PWCHAR Query,
+    _Out_ PNtfsFileRecord* File)
+{
+    return reinterpret_cast<PVolume>(DiskVolume)->GetFileRecordFromQuery(Query,
+                                                                         reinterpret_cast<PFileRecord*>(File));
+}
+
+NTSTATUS
 NtfsVolumeGetFreeClusters(
     _In_ PNtfsVolume DiskVolume,
     _Out_ PLARGE_INTEGER FreeClusters)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetFreeClusters(FreeClusters);
-}
-
-PNtfsLogFileService
-NtfsVolumeGetLFS(
-    _In_ PNtfsVolume DiskVolume)
-{
-    return reinterpret_cast<PNtfsLogFileService>(
-        reinterpret_cast<PVolume>(DiskVolume)->LFS);
-}
-
-PNtfsMasterFileTable
-NtfsVolumeGetMft(
-    _In_ PNtfsVolume DiskVolume)
-{
-    return reinterpret_cast<PNtfsMasterFileTable>(
-        reinterpret_cast<PVolume>(DiskVolume)->MFT);
 }
 
 VOID

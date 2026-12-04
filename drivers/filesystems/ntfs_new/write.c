@@ -33,7 +33,6 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     PFileContextBlock FileCB = (PFileContextBlock)FileObj->FsContext;
     PNtfsVolume DiskVolume;
     PNtfsFileRecord FileRec;
-    PNtfsMasterFileTable Mft;
     AttributeType RequestedType;
     PWSTR RequestedStream;
 
@@ -44,7 +43,6 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     }
 
     DiskVolume = ((PVolumeContextBlock)VolumeDeviceObject->DeviceExtension)->DiskVolume;
-    Mft = NtfsVolumeGetMft(DiskVolume);
 
     DPRINT1("NtfsFsdWrite() called!\n");
 
@@ -72,9 +70,9 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
     else
     {
-        Status = NtfsMasterFileTableGetFileRecordFromQuery(Mft,
-                                                           FileObj->FileName.Buffer,
-                                                           &FileRec);
+        Status = NtfsVolumeGetFileRecordFromQuery(DiskVolume,
+                                                  FileObj->FileName.Buffer,
+                                                  &FileRec);
 
         if (!NT_SUCCESS(Status))
         {

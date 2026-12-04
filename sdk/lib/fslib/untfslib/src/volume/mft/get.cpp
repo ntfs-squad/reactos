@@ -9,7 +9,7 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-MasterFileTable::GetFileRecord(
+Volume::MasterFileTable::GetFileRecord(
     _In_ ULONGLONG FileRecordNumber,
     _Out_ PFileRecord* File,
     _In_ BOOL MftMirrorPass)
@@ -106,11 +106,12 @@ Done:
 
 // Utilizes MFTMirr to find an attribute if the MFT version doesn't have it.
 NTSTATUS
-MasterFileTable::GetFileAttributeFromFileRecordNumber(_In_  AttributeType Type,
-                                                      _In_  PWSTR Name,
-                                                      _In_  ULONGLONG FileRecordNumber,
-                                                      _Out_ PFileRecord* TargetFile,
-                                                      _Out_ PAttribute* TargetAttribute)
+Volume::MasterFileTable::GetFileAttributeFromFileRecordNumber(
+    _In_ AttributeType Type,
+    _In_opt_ PWSTR Name,
+    _In_ ULONGLONG FileRecordNumber,
+    _Out_ PFileRecord* TargetFile,
+    _Out_ PAttribute* TargetAttribute)
 {
     NTSTATUS Status;
 
@@ -149,8 +150,9 @@ MasterFileTable::GetFileAttributeFromFileRecordNumber(_In_  AttributeType Type,
 }
 
 NTSTATUS
-MasterFileTable::GetFileRecordFromQuery(_In_ PWCHAR Query,
-                                       _Out_ PFileRecord* File)
+Volume::MasterFileTable::GetFileRecordFromQuery(
+    _In_ PWCHAR Query,
+    _Out_ PFileRecord* File)
 {
     NTSTATUS Status;
     PFileRecord Record;

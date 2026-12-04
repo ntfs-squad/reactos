@@ -9,8 +9,9 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-Volume::GetAttributeTypeFromName(_In_  PWSTR AttributeTypeName,
-                                 _Out_ AttributeType* Type)
+Volume::GetAttributeTypeFromName(
+    _In_ PWSTR AttributeTypeName,
+    _Out_ AttributeType* Type)
 {
     NTSTATUS Status;
     PFileRecord AttrDefFile;
@@ -23,11 +24,11 @@ Volume::GetAttributeTypeFromName(_In_  PWSTR AttributeTypeName,
     // NOTE: Lookup is case-insensitive.
 
     // Get file record for $AttrDef and $DATA attribute.
-    Status = MFT->GetFileAttributeFromFileRecordNumber(TypeData,
-                                                       NULL,
-                                                       _AttrDef,
-                                                       &AttrDefFile,
-                                                       &DataAttr);
+    Status = GetFileAttributeFromFileRecordNumber(TypeData,
+                                                  NULL,
+                                                  _AttrDef,
+                                                  &AttrDefFile,
+                                                  &DataAttr);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -78,9 +79,10 @@ Done:
 }
 
 NTSTATUS
-Volume::GetADSPreference(_In_ PWSTR FileNameQuery,
-                         _Out_ AttributeType* RequestedType,
-                         _Out_ PWSTR* RequestedStream)
+Volume::GetADSPreference(
+    _In_ PWSTR FileNameQuery,
+    _Out_ AttributeType* RequestedType,
+    _Out_ PWSTR* RequestedStream)
 {
     if (!FileNameQuery)
         return STATUS_INVALID_PARAMETER;

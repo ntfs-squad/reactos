@@ -9,19 +9,20 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-Volume::GetVolumeLabel(_Inout_ PWSTR   VolumeLabel,
-                       _Inout_ PUSHORT Length)
+Volume::GetVolumeLabel(
+    _Inout_ PWSTR   VolumeLabel,
+    _Inout_ PUSHORT Length)
 {
     NTSTATUS Status;
     PFileRecord VolumeFile;
     PAttribute VolumeNameAttr;
 
     // Retrieve the $Volume file record and $VOLUME_NAME attribute
-    Status = MFT->GetFileAttributeFromFileRecordNumber(TypeVolumeName,
-                                                       NULL,
-                                                       _Volume,
-                                                       &VolumeFile,
-                                                       &VolumeNameAttr);
+    Status = GetFileAttributeFromFileRecordNumber(TypeVolumeName,
+                                                  NULL,
+                                                  _Volume,
+                                                  &VolumeFile,
+                                                  &VolumeNameAttr);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -48,8 +49,9 @@ Done:
 }
 
 NTSTATUS
-Volume::SetVolumeLabel(_In_ PWSTR VolumeLabel,
-                       _In_ ULONG Length)
+Volume::SetVolumeLabel(
+    _In_ PWSTR VolumeLabel,
+    _In_ ULONG Length)
 {
     NTSTATUS Status;
     FileRecord* VolumeFile;
@@ -58,11 +60,11 @@ Volume::SetVolumeLabel(_In_ PWSTR VolumeLabel,
     /* Allocate memory for $Volume file record, retrieve the file record, and
      * get a pointer to the $VOLUME_NAME attribute.
      */
-    Status = MFT->GetFileAttributeFromFileRecordNumber(TypeVolumeName,
-                                                       NULL,
-                                                       _Volume,
-                                                       &VolumeFile,
-                                                       &VolumeNameAttr);
+    Status = GetFileAttributeFromFileRecordNumber(TypeVolumeName,
+                                                  NULL,
+                                                  _Volume,
+                                                  &VolumeFile,
+                                                  &VolumeNameAttr);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -74,7 +76,7 @@ Volume::SetVolumeLabel(_In_ PWSTR VolumeLabel,
         goto Done;
 
     // Write the volume file to disk.
-    Status = MFT->WriteFileRecordToMFT(VolumeFile);
+    Status = WriteFileRecord(VolumeFile);
     if (!NT_SUCCESS(Status))
         goto Done;
 
