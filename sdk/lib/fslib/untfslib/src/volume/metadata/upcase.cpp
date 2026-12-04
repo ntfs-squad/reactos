@@ -17,18 +17,13 @@ Volume::LoadUpcaseTable()
     PWCHAR Table = NULL;
     ULONGLONG BytesToCopy = NUMBER_OF_UPCASE_ENTRIES * sizeof(WCHAR);
 
-    // Find $UpCase file.
-    Status = GetFileRecord(_UpCase, &UpCaseFile);
+    Status = GetAttributeFromFileRecordNumber(TypeData,
+                                              NULL,
+                                              _UpCase,
+                                              &UpCaseFile,
+                                              &DataAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
-
-    // Get $DATA attribute.
-    DataAttribute = UpCaseFile->GetAttribute(TypeData, NULL);
-    if (!DataAttribute)
-    {
-        Status = STATUS_NOT_FOUND;
-        goto Done;
-    }
 
     // Verify $UpCase size.
     if ((GetAttributeDataSize(DataAttribute)) != BytesToCopy)
@@ -46,7 +41,7 @@ Volume::LoadUpcaseTable()
     }
 
     // Copy data from $UpCase into upcase table buffer.
-    Status = UpCaseFile->CopyData(TypeData, NULL, reinterpret_cast<PUCHAR>(Table), &BytesToCopy);
+    Status = UpCaseFile->CopyData(DataAttribute, reinterpret_cast<PUCHAR>(Table), &BytesToCopy);
     if (BytesToCopy != 0 && NT_SUCCESS(Status))
         Status = STATUS_FILE_CORRUPT_ERROR;
 

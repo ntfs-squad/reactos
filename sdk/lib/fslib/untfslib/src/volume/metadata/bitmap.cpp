@@ -27,11 +27,11 @@ Volume::GetFreeClusters(
     // Note: $Bitmap is *always* non-resident on Windows.
 
     // Get file record for $Bitmap and $DATA attribute.
-    Status = GetFileAttributeFromFileRecordNumber(TypeData,
-                                                  NULL,
-                                                  _Bitmap,
-                                                  &BitmapFile,
-                                                  &BitmapData);
+    Status = GetAttributeFromFileRecordNumber(TypeData,
+                                              NULL,
+                                              _Bitmap,
+                                              &BitmapFile,
+                                              &BitmapData);
     if (!NT_SUCCESS(Status))
         return Status;
 

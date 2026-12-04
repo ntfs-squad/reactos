@@ -111,7 +111,7 @@ Done:
 
 // Utilizes MFTMirr to find an attribute if the MFT version doesn't have it.
 NTSTATUS
-Volume::MasterFileTable::GetFileAttributeFromFileRecordNumber(
+Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
     _In_ AttributeType Type,
     _In_opt_ PWSTR Name,
     _In_ ULONGLONG FileRecordNumber,
