@@ -119,21 +119,21 @@ struct DataRun
     ULONGLONG Length; // In clusters
 };
 
-typedef struct _NTFSRecordHeader
+typedef struct _NtfsRecordHeader
 {
     UCHAR  TypeID[4];              // Offset 0x00, Size 4 ('FILE' or 'INDX')
     UINT16 UpdateSequenceOffset;   // Offset 0x04, Size 2
     UINT16 SizeOfUpdateSequence;   // Offset 0x06, Size 2
     UINT64 LogFileSequenceNumber;  // Offset 0x08, Size 8
-} NTFSRecordHeader, *PNTFSRecordHeader;
-ASSERT_FIELD_OFFSET_AND_LENGTH(NTFSRecordHeader, TypeID,                0x00, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(NTFSRecordHeader, UpdateSequenceOffset,  0x04, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(NTFSRecordHeader, SizeOfUpdateSequence,  0x06, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(NTFSRecordHeader, LogFileSequenceNumber, 0x08, 8);
+} NtfsRecordHeader, *PNtfsRecordHeader;
+ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, TypeID,                0x00, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, UpdateSequenceOffset,  0x04, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, SizeOfUpdateSequence,  0x06, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, LogFileSequenceNumber, 0x08, 8);
 
 typedef struct _FileRecordHeader
 {
-    NTFSRecordHeader Header;       // Offset 0x00, Size 16
+    NtfsRecordHeader Header;       // Offset 0x00, Size 16
     UINT16 SequenceNumber;         // Offset 0x10, Size 2
     UINT16 HardLinkCount;          // Offset 0x12, Size 2
     UINT16 AttributeOffset;        // Offset 0x14, Size 2
@@ -159,7 +159,7 @@ ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, MFTRecordNumber, 0x2C, 4);
 
 typedef struct _IndexBuffer
 {
-    NTFSRecordHeader RecordHeader; // Offset 0x00, Size 16
+    NtfsRecordHeader RecordHeader; // Offset 0x00, Size 16
     ULONGLONG VCN;                 // Offset 0x10, Size 8
     IndexNodeHeader IndexHeader;   // Offset 0x18, Size 16
 } IndexBuffer, *PIndexBuffer;

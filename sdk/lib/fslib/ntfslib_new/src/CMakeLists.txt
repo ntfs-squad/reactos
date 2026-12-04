@@ -15,7 +15,6 @@ target_sources(ntfslib_new PRIVATE
     filerecord/read/copy.cpp
     filerecord/write/filedata.cpp
     filerecord/filerecord.cpp
-    filerecord/fixup.cpp
     lfs/lfs.cpp
     mft/get.cpp
     mft/mft.cpp
