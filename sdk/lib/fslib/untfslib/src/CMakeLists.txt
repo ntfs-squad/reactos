@@ -1,8 +1,6 @@
 target_sources(untfslib PRIVATE
     capi/directory.cpp
     capi/filerecord.cpp
-    capi/lfs.cpp
-    capi/mft.cpp
     capi/volume.cpp
     directory/directory.cpp
     directory/editdir.cpp

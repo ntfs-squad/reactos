@@ -37,7 +37,6 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     BOOLEAN IsVolume;
     PFileContextBlock FileCB;
     PNtfsVolume DiskVolume;
-    PNtfsMasterFileTable Mft;
     PNtfsFileRecord CurrentFile = NULL;
     PAttribute DataAttr;
 
@@ -79,17 +78,15 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         goto InitializeFcb;
     }
 
-    Mft = NtfsVolumeGetMft(DiskVolume);
-
 #if 0
     // TODO: Check file access rights for user requests or SL_FORCE_ACCESS_CHECK.
     BOOL PerformAccessChecks = (Irp->RequestorMode == UserMode) ||
                                (IrpSp->Flags & SL_FORCE_ACCESS_CHECK);
 #endif
     // Try to find the requested file record.
-    Status = NtfsMasterFileTableGetFileRecordFromQuery(Mft,
-                                                       FileObject->FileName.Buffer,
-                                                       &CurrentFile);
+    Status = NtfsVolumeGetFileRecordFromQuery(DiskVolume,
+                                              FileObject->FileName.Buffer,
+                                              &CurrentFile);
 
     /* What we do here depends on the CreateDisposition value.
      * See https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntcreatefile

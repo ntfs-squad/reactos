@@ -11,12 +11,12 @@ typedef enum _NTFS_POOL
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 BOOLEAN
-NtfsIsNameInExpression(_In_     PUNICODE_STRING Expression,
-                       _In_     PUNICODE_STRING Name,
-                       _In_     BOOLEAN IgnoreCase,
-                       _In_opt_ PWCHAR UpcaseTable);
+NtfsIsNameInExpression(
+    _In_ PUNICODE_STRING Expression,
+    _In_ PUNICODE_STRING Name,
+    _In_ BOOLEAN IgnoreCase,
+    _In_opt_ PWCHAR UpcaseTable);
 
 #ifdef __cplusplus
 }

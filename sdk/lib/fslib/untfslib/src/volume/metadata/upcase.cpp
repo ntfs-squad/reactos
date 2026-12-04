@@ -18,7 +18,7 @@ Volume::LoadUpcaseTable()
     ULONGLONG BytesToCopy = NUMBER_OF_UPCASE_ENTRIES * sizeof(WCHAR);
 
     // Find $UpCase file.
-    Status = MFT->GetFileRecord(_UpCase, &UpCaseFile);
+    Status = GetFileRecord(_UpCase, &UpCaseFile);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -60,8 +60,9 @@ Done:
 }
 
 NTSTATUS
-Volume::UpcaseWideString(_Inout_updates_(CharacterCount) PWSTR WideString,
-                         _In_ ULONG CharacterCount)
+Volume::UpcaseWideString(
+    _Inout_updates_(CharacterCount) PWSTR WideString,
+    _In_ ULONG CharacterCount)
 {
     if (!NT_SUCCESS(UpcaseStatus))
         return UpcaseStatus;
@@ -73,7 +74,8 @@ Volume::UpcaseWideString(_Inout_updates_(CharacterCount) PWSTR WideString,
 }
 
 NTSTATUS
-Volume::UpcaseUnicodeString(_Inout_ PUNICODE_STRING String)
+Volume::UpcaseUnicodeString(
+    _Inout_ PUNICODE_STRING String)
 {
     return UpcaseWideString(String->Buffer, String->Length / sizeof(WCHAR));
 }

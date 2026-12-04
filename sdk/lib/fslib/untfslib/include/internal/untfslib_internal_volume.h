@@ -1,3 +1,240 @@
+#ifdef __cplusplus
+class FileRecord;
+typedef FileRecord* PFileRecord;
+struct _LfsRestartPage;
+
+typedef class Volume
+{
+public:
+    NtfsVersion Version;
+    ULONG  BytesPerSector;
+    UINT8  SectorsPerCluster;
+    UINT32 ClustersInVolume;
+    INT8   ClustersPerIndexRecord;
+    UINT64 SerialNumber;
+    ULONG Flags;
+    ULONG OpenHandleCount;
+    NtfsConfiguration Configuration;
+    NtfsDevice Device;
+
+    ~Volume();
+    UINT
+    GetFileRecordSize() const;
+    NTSTATUS
+    GetFileRecord(
+        _In_ ULONGLONG FileRecordNumber,
+        _Out_ PFileRecord* File);
+    NTSTATUS
+    GetFileRecordFromQuery(
+        _In_ PWCHAR Query,
+        _Out_ PFileRecord* File);
+    NTSTATUS
+    GetMftInformation(
+        _Out_ PNtfsMasterFileTableInfo MftInformation) const;
+    NTSTATUS
+    GetLfsClientVersion(
+        _Out_ PNtfsLfsClientVersion ClientVersion) const;
+    NTSTATUS
+    WriteFileRecord(
+        _In_ PFileRecord File);
+
+    /**
+     * Gets an attribute type value from the name of the attribute. This
+     * performs a lookup against the $AttrDef metadata file on the volume.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    GetAttributeTypeFromName(
+        _In_ PWSTR AttributeTypeName,
+        _Out_ AttributeType* Type);
+
+    /**
+     * Gets the number of free clusters in the volume. This reads from the
+     * $Bitmap metadata file on the volume.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    GetFreeClusters(
+        _Out_ PLARGE_INTEGER FreeClusters);
+
+    /**
+     * Converts a UNICODE_STRING to uppercase using the code page stored on the volume.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    UpcaseUnicodeString(
+        _Inout_ PUNICODE_STRING String);
+
+    /**
+     * Converts a 16-bit string to uppercase using the code page stored on the volume.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    UpcaseWideString(
+        _Inout_updates_(CharacterCount) PWSTR WideString,
+        _In_ ULONG CharacterCount);
+
+    /**
+     * Gets the volume label as a 16-bit string and its length in bytes.
+     * This reads from the $Volume metadata file on the volume.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    GetVolumeLabel(
+        _Inout_ PWSTR VolumeLabel,
+        _Inout_ PUSHORT Length);
+
+    /**
+     * Sets the volume label from a 16-bit string and its length in bytes.
+     * This writes to the $Volume metadata file on the volume.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    SetVolumeLabel(
+        _In_ PWSTR VolumeLabel,
+        _In_ ULONG Length);
+
+    /**
+     * Copies a specified number of bytes into a buffer from the volume at a
+     * given offset. The offset and length do not have to be sector aligned.
+     *
+     * @param Offset
+     * The offset, in bytes, to begin copying data from the volume.
+     *
+     * @param Length
+     * The number of bytes to copy from the volume.
+     *
+     * @param Buffer
+     * The buffer to copy data from the volume into.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    ReadVolume(
+        _In_ ULONGLONG Offset,
+        _In_ ULONG Length,
+        _Inout_ PUCHAR Buffer);
+
+    /**
+     * Writes a specified number of bytes to the volume at a given offset. The
+     * offset and length do not have to be sector aligned.
+     *
+     * @param Offset
+     * The offset, in bytes, to begin writing data to the volume.
+     *
+     * @param Length
+     * The number of bytes to write to the volume.
+     *
+     * @param Buffer
+     * The buffer containing the data to write to the volume.
+     *
+     * @return
+     * STATUS_SUCCESS if successful.
+     */
+    NTSTATUS
+    WriteVolume(
+        _In_ ULONGLONG Offset,
+        _In_ ULONG Length,
+        _Inout_ PUCHAR Buffer);
+    NTSTATUS
+    Initialize(
+        _In_ const BootSector* PartitionBootSector,
+        _In_opt_ PNtfsConfiguration Configuration);
+    NTSTATUS
+    GetADSPreference(
+        _In_ PWSTR FileNameQuery,
+        _Out_ AttributeType* RequestedType,
+        _Out_ PWSTR* RequestedStream);
+
+    // ./sanity.cpp
+    // These functions will likely be removed before the driver is released.
+    void RunSanityChecks();
+    void SanityCheckBlockIO();
+
+private:
+    class MasterFileTable;
+    class LogFileService;
+    MasterFileTable* Mft = nullptr;
+    LogFileService* Lfs = nullptr;
+    NTSTATUS UpcaseStatus = STATUS_NOT_FOUND;
+    PWCHAR UpcaseTable = nullptr;
+
+    NTSTATUS
+    GetFileAttributeFromFileRecordNumber(
+        _In_ AttributeType Type,
+        _In_opt_ PWSTR Name,
+        _In_ ULONGLONG FileRecordNumber,
+        _Out_ PFileRecord* TargetFile,
+        _Out_ PAttribute* TargetAttribute);
+    NTSTATUS
+    LoadUpcaseTable();
+} *PVolume;
+
+class Volume::MasterFileTable
+{
+public:
+    UINT FileRecordSize;
+    UINT64 MFTLCN;
+    UINT64 MFTMirrLCN;
+    UINT64 MFTZoneEndLCN;
+
+    MasterFileTable(
+        _In_ PVolume TargetVolume,
+        _In_ UINT64 MFTLCN,
+        _In_ UINT64 MFTMirrLCN,
+        _In_ INT8 ClustersPerFileRecord);
+    ~MasterFileTable();
+    NTSTATUS
+    InitializeMft(
+        _In_ BOOL AttemptedMftRecovery = FALSE);
+    NTSTATUS
+    WriteFileRecordToMFT(
+        _In_ PFileRecord File);
+    NTSTATUS
+    GetFileRecord(
+        _In_ ULONGLONG FileRecordNumber,
+        _Out_ PFileRecord* File,
+        _In_ BOOL MftMirrorPass = FALSE);
+    NTSTATUS
+    GetFileRecordFromQuery(
+        _In_ PWCHAR Query,
+        _Out_ PFileRecord* File);
+    NTSTATUS
+    GetFileAttributeFromFileRecordNumber(
+        _In_ AttributeType Type,
+        _In_opt_ PWSTR Name,
+        _In_ ULONGLONG FileRecordNumber,
+        _Out_ PFileRecord* TargetFile,
+        _Out_ PAttribute* TargetAttribute);
+
+private:
+    PVolume DiskVolume;
+    PFileRecord MFTFile = nullptr;
+    PFileRecord MFTMirrFile = nullptr;
+
+    NTSTATUS
+    AttemptMftRecovery();
+    ULONGLONG
+    CalculateMftZoneEndLCN();
+    NTSTATUS
+    IsFileRecordNumberInUse(
+        _In_ ULONGLONG FileRecordNumber,
+        _Out_ PBOOLEAN InUse);
+};
+
 enum NtfsLogOperation
 {
     NoOp                                 = 0x00,
@@ -122,8 +359,8 @@ typedef struct _LfsRecord
     UINT32 RecordType;                 // Offset 0x20, Size 4
     UINT32 TransactionId;              // Offset 0x24, Size 4
     UINT16 Flags;                      // Offset 0x28, Size 2
-    UCHAR Padding[6];                  // Offset 0x2A, Size 6
-    UCHAR Data;                        // Offset 0x30, Size (ClientDataLength)
+    UCHAR  Padding[6];                  // Offset 0x2A, Size 6
+    UCHAR  Data;                        // Offset 0x30, Size (ClientDataLength)
 } LfsRecord, *PLfsRecord;
 ASSERT_FIELD_OFFSET_AND_LENGTH(LfsRecord, ThisLsn,           0x00, 8);
 ASSERT_FIELD_OFFSET_AND_LENGTH(LfsRecord, ClientPreviousLsn, 0x08, 8);
@@ -517,9 +754,6 @@ ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlMaxData, AllocationDelta, 0x08, 8);
 ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlMaxData, USN_ID,          0x10, 8);
 ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlMaxData, LowestValidUSN,  0x18, 8);
 
-/* *** Formerly: lfs/lfs.h *** */
-
-#ifdef __cplusplus
 typedef struct _RestartPage
 {
     PLfsRestartPage Header;
@@ -532,39 +766,38 @@ typedef struct _RestartPage
 // Supported versions currently include: 0.0, 1.0, 1.1
 const NtfsLfsClientVersion SupportedLfsClientVersions[] = {{0, 0}, {1, 0}, {1, 1}};
 
-typedef class LogFileService
+class Volume::LogFileService
 {
 public:
     NtfsLfsClientVersion ClientVersion;
 
     LogFileService(_In_ PVolume TargetVolume);
     ~LogFileService();
-    NTSTATUS InitializeLFS();
-    NTSTATUS LogTransaction();
-    NTSTATUS CommitTransaction();
-    NTSTATUS ShutdownLFS();
+    NTSTATUS
+    InitializeLFS();
+    NTSTATUS
+    LogTransaction();
+    NTSTATUS
+    CommitTransaction();
+    NTSTATUS
+    ShutdownLFS();
+
 private:
     PVolume DiskVolume;
     PFileRecord LogFile = nullptr;
     PUCHAR LogFileData = nullptr;
-    PLfsRestartPage RestartPage1 = nullptr;
-    PLfsRestartPage RestartPage2 = nullptr;
+    _LfsRestartPage* RestartPage1 = nullptr;
+    _LfsRestartPage* RestartPage2 = nullptr;
 
     // Call when creating LFS Object
-    NTSTATUS PerformFileSystemRecovery();
+    NTSTATUS
+    PerformFileSystemRecovery();
 
     // Call every 5 seconds
-    NTSTATUS WriteCheckpointRecord();
+    NTSTATUS
+    WriteCheckpointRecord();
 
-    BOOLEAN IsSupportedClientVersion()
-    {
-        for (NtfsLfsClientVersion SupportedLfsClientVer : SupportedLfsClientVersions)
-        {
-            if (ClientVersion.MajorVersion == SupportedLfsClientVer.MajorVersion
-                && ClientVersion.MinorVersion == SupportedLfsClientVer.MinorVersion)
-                return TRUE;
-        }
-        return FALSE;
-    }
-} *PLogFileService;
+    BOOLEAN
+    IsSupportedClientVersion() const;
+};
 #endif // __cplusplus

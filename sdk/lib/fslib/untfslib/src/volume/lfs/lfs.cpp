@@ -10,20 +10,21 @@
 
 #define RESTART_PAGE_2_OFFSET 4096
 
-LogFileService::LogFileService(_In_ PVolume TargetVolume)
+Volume::LogFileService::LogFileService(
+    _In_ PVolume TargetVolume)
 {
     // Store volume pointer
     DiskVolume = TargetVolume;
 }
 
-LogFileService::~LogFileService()
+Volume::LogFileService::~LogFileService()
 {
     delete[] LogFileData;
     delete LogFile;
 }
 
 NTSTATUS
-LogFileService::InitializeLFS()
+Volume::LogFileService::InitializeLFS()
 {
     NTSTATUS Status;
     PAttribute FileDataAttr;
@@ -33,7 +34,7 @@ LogFileService::InitializeLFS()
     ASSERT(!DiskVolume->Configuration.IsReadOnly);
 
     // Find the Log File.
-    Status = DiskVolume->MFT->GetFileRecord(_LogFile, &LogFile);
+    Status = DiskVolume->GetFileRecord(_LogFile, &LogFile);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -93,8 +94,22 @@ Done:
     return Status;
 }
 
+BOOLEAN
+Volume::LogFileService::IsSupportedClientVersion() const
+{
+    for (const NtfsLfsClientVersion Version : SupportedLfsClientVersions)
+    {
+        if (ClientVersion.MajorVersion == Version.MajorVersion &&
+            ClientVersion.MinorVersion == Version.MinorVersion)
+        {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 NTSTATUS
-LogFileService::PerformFileSystemRecovery()
+Volume::LogFileService::PerformFileSystemRecovery()
 {
     /* Scan $LogFile and the file system for issues.
      *     - If gBugCheckOnCorrupt is FALSE (default):
@@ -108,7 +123,7 @@ LogFileService::PerformFileSystemRecovery()
 }
 
 NTSTATUS
-LogFileService::ShutdownLFS()
+Volume::LogFileService::ShutdownLFS()
 {
     /* Perform any cleanup necessary before shutting down LFS.
      * MS NTFS does at least these things:

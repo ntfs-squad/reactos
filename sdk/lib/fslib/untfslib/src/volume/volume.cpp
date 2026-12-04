@@ -115,9 +115,9 @@ NtfsProbePartition(
 
 Volume::~Volume()
 {
-    delete MFT;
+    delete Mft;
     delete[] UpcaseTable;
-    delete LFS;
+    delete Lfs;
 }
 
 NTSTATUS
@@ -160,23 +160,23 @@ Volume::Initialize(
     }
 
     // Initialize Master File Table
-    MFT = new(NtfsPagedPool, TAG_MFT) MasterFileTable(this,
-                                                  PartitionBootSector->MFTLCN,
-                                                  PartitionBootSector->MFTMirrLCN,
-                                                  PartitionBootSector->ClustersPerFileRecord);
-    if (!MFT)
+    Mft = new(NtfsPagedPool, TAG_MFT) MasterFileTable(this,
+                                                      PartitionBootSector->MFTLCN,
+                                                      PartitionBootSector->MFTMirrLCN,
+                                                      PartitionBootSector->ClustersPerFileRecord);
+    if (!Mft)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    Status = MFT->InitializeMft();
+    Status = Mft->InitializeMft();
     if (!NT_SUCCESS(Status))
         return Status;
 
     // Get the NTFS Major and Minor versions from $Volume.
-    Status = MFT->GetFileAttributeFromFileRecordNumber(TypeVolumeInformation,
-                                                       NULL,
-                                                       _Volume,
-                                                       &VolumeFile,
-                                                       &VolumeInfoAttribute);
+    Status = GetFileAttributeFromFileRecordNumber(TypeVolumeInformation,
+                                                  NULL,
+                                                  _Volume,
+                                                  &VolumeFile,
+                                                  &VolumeInfoAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -194,16 +194,16 @@ Volume::Initialize(
         return Status;
 
     // Initialize Log File Service
-    LFS = new(NtfsPagedPool, TAG_LOG_FILE_SERVICE) LogFileService(this);
-    if (!LFS)
+    Lfs = new(NtfsPagedPool, TAG_LOG_FILE_SERVICE) LogFileService(this);
+    if (!Lfs)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    Status = LFS->InitializeLFS();
+    Status = Lfs->InitializeLFS();
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("There was an issue initializing LFS. Opening disk as readonly.\n");
-        delete LFS;
-        LFS = nullptr;
+        delete Lfs;
+        Lfs = nullptr;
         this->Configuration.IsReadOnly = TRUE;
     }
 
@@ -211,17 +211,81 @@ Volume::Initialize(
 }
 
 NTSTATUS
-Volume::ReadVolume(_In_    ULONGLONG Offset,
-                   _In_    ULONG Length,
-                   _Inout_ PUCHAR Buffer)
+Volume::GetLfsClientVersion(
+    _Out_ PNtfsLfsClientVersion ClientVersion) const
+{
+    if (!Lfs)
+        return STATUS_NOT_SUPPORTED;
+
+    *ClientVersion = Lfs->ClientVersion;
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS
+Volume::GetFileRecord(
+    _In_ ULONGLONG FileRecordNumber,
+    _Out_ PFileRecord* File)
+{
+    return Mft->GetFileRecord(FileRecordNumber, File);
+}
+
+NTSTATUS
+Volume::GetFileRecordFromQuery(
+    _In_ PWCHAR Query,
+    _Out_ PFileRecord* File)
+{
+    return Mft->GetFileRecordFromQuery(Query, File);
+}
+
+NTSTATUS
+Volume::GetFileAttributeFromFileRecordNumber(
+    _In_ AttributeType Type,
+    _In_opt_ PWSTR Name,
+    _In_ ULONGLONG FileRecordNumber,
+    _Out_ PFileRecord* TargetFile,
+    _Out_ PAttribute* TargetAttribute)
+{
+    return Mft->GetFileAttributeFromFileRecordNumber(Type, Name, FileRecordNumber,
+                                                    TargetFile, TargetAttribute);
+}
+
+UINT
+Volume::GetFileRecordSize() const
+{
+    return Mft->FileRecordSize;
+}
+
+NTSTATUS
+Volume::GetMftInformation(
+    _Out_ PNtfsMasterFileTableInfo MftInformation) const
+{
+    MftInformation->MFTLCN = Mft->MFTLCN;
+    MftInformation->MFTMirrLCN = Mft->MFTMirrLCN;
+    MftInformation->MFTZoneEndLCN = Mft->MFTZoneEndLCN;
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS
+Volume::WriteFileRecord(
+    _In_ PFileRecord File)
+{
+    return Mft->WriteFileRecordToMFT(File);
+}
+
+NTSTATUS
+Volume::ReadVolume(
+    _In_    ULONGLONG Offset,
+    _In_    ULONG Length,
+    _Inout_ PUCHAR Buffer)
 {
     return NtfsReadVolume(&Device, Offset, Length, Buffer);
 }
 
 NTSTATUS
-Volume::WriteVolume(_In_    ULONGLONG Offset,
-                    _In_    ULONG Length,
-                    _Inout_ PUCHAR Buffer)
+Volume::WriteVolume(
+    _In_    ULONGLONG Offset,
+    _In_    ULONG Length,
+    _Inout_ PUCHAR Buffer)
 {
     if (Configuration.IsReadOnly)
         return STATUS_MEDIA_WRITE_PROTECTED;

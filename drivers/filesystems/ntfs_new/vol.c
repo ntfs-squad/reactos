@@ -107,8 +107,9 @@ NtfsGetAttributeInfo(PNtfsVolume DiskVolume,
         const UNICODE_STRING Format = RTL_CONSTANT_STRING(L"NTFS %c.%c, Client %c.%c");
         const ULONG FsNameSize = Format.Length - (4 * sizeof(WCHAR));
         NtfsLfsClientVersion LfsClientVersion;
-        PNtfsLogFileService Lfs = NtfsVolumeGetLFS(DiskVolume);
-        NtfsLogFileServiceGetClientVersion(Lfs, &LfsClientVersion);
+        Status = NtfsVolumeGetLfsClientVersion(DiskVolume, &LfsClientVersion);
+        if (!NT_SUCCESS(Status))
+            goto Fallback;
         BytesToWrite = FIELD_OFFSET(FILE_FS_ATTRIBUTE_INFORMATION, FileSystemName) + FsNameSize;
         if (*Length < BytesToWrite)
             goto Fallback;

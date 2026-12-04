@@ -12,11 +12,12 @@
 #define IsOffsetEndOfFile(Offset) Offset->QuadPart == -1
 
 NTSTATUS
-FileRecord::WriteFileData(_In_     AttributeType AttrType,
-                          _In_opt_ PWSTR StreamName,
-                          _In_     PUCHAR Buffer,
-                          _Inout_  PULONG Length,
-                          _In_     PLARGE_INTEGER Offset)
+FileRecord::WriteFileData(
+    _In_     AttributeType AttrType,
+    _In_opt_ PWSTR StreamName,
+    _In_     PUCHAR Buffer,
+    _Inout_  PULONG Length,
+    _In_     PLARGE_INTEGER Offset)
 {
     NTSTATUS Status;
     PAttribute TargetAttribute;
@@ -64,7 +65,7 @@ FileRecord::WriteFileData(_In_     AttributeType AttrType,
         }
 
         // Write the file record to disk
-        Status = DiskVolume->MFT->WriteFileRecordToMFT(this);
+        Status = DiskVolume->WriteFileRecord(this);
     }
 
     else
@@ -91,10 +92,11 @@ FileRecord::WriteFileData(_In_     AttributeType AttrType,
 }
 
 NTSTATUS
-FileRecord::UpdateNonResidentData(_In_ PAttribute TargetAttribute,
-                                  _In_ PUCHAR Buffer,
-                                  _In_ PULONG Length,
-                                  _In_ ULONGLONG Offset)
+FileRecord::UpdateNonResidentData(
+    _In_ PAttribute TargetAttribute,
+    _In_ PUCHAR Buffer,
+    _In_ PULONG Length,
+    _In_ ULONGLONG Offset)
 {
     NTSTATUS Status;
     ULONGLONG BytesInRun;
