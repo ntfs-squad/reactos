@@ -24,11 +24,11 @@ Volume::GetAttributeTypeFromName(
     // NOTE: Lookup is case-insensitive.
 
     // Get file record for $AttrDef and $DATA attribute.
-    Status = GetFileAttributeFromFileRecordNumber(TypeData,
-                                                  NULL,
-                                                  _AttrDef,
-                                                  &AttrDefFile,
-                                                  &DataAttr);
+    Status = GetAttributeFromFileRecordNumber(TypeData,
+                                              NULL,
+                                              _AttrDef,
+                                              &AttrDefFile,
+                                              &DataAttr);
     if (!NT_SUCCESS(Status))
         return Status;
 

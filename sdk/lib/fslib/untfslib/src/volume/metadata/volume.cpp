@@ -18,11 +18,11 @@ Volume::GetVolumeLabel(
     PAttribute VolumeNameAttr;
 
     // Retrieve the $Volume file record and $VOLUME_NAME attribute
-    Status = GetFileAttributeFromFileRecordNumber(TypeVolumeName,
-                                                  NULL,
-                                                  _Volume,
-                                                  &VolumeFile,
-                                                  &VolumeNameAttr);
+    Status = GetAttributeFromFileRecordNumber(TypeVolumeName,
+                                              NULL,
+                                              _Volume,
+                                              &VolumeFile,
+                                              &VolumeNameAttr);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -60,11 +60,11 @@ Volume::SetVolumeLabel(
     /* Allocate memory for $Volume file record, retrieve the file record, and
      * get a pointer to the $VOLUME_NAME attribute.
      */
-    Status = GetFileAttributeFromFileRecordNumber(TypeVolumeName,
-                                                  NULL,
-                                                  _Volume,
-                                                  &VolumeFile,
-                                                  &VolumeNameAttr);
+    Status = GetAttributeFromFileRecordNumber(TypeVolumeName,
+                                              NULL,
+                                              _Volume,
+                                              &VolumeFile,
+                                              &VolumeNameAttr);
     if (!NT_SUCCESS(Status))
         return Status;
 

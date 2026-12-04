@@ -172,11 +172,11 @@ Volume::Initialize(
         return Status;
 
     // Get the NTFS Major and Minor versions from $Volume.
-    Status = GetFileAttributeFromFileRecordNumber(TypeVolumeInformation,
-                                                  NULL,
-                                                  _Volume,
-                                                  &VolumeFile,
-                                                  &VolumeInfoAttribute);
+    Status = GetAttributeFromFileRecordNumber(TypeVolumeInformation,
+                                              NULL,
+                                              _Volume,
+                                              &VolumeFile,
+                                              &VolumeInfoAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -238,15 +238,14 @@ Volume::GetFileRecordFromQuery(
 }
 
 NTSTATUS
-Volume::GetFileAttributeFromFileRecordNumber(
+Volume::GetAttributeFromFileRecordNumber(
     _In_ AttributeType Type,
     _In_opt_ PWSTR Name,
     _In_ ULONGLONG FileRecordNumber,
     _Out_ PFileRecord* TargetFile,
     _Out_ PAttribute* TargetAttribute)
 {
-    return Mft->GetFileAttributeFromFileRecordNumber(Type, Name, FileRecordNumber,
-                                                    TargetFile, TargetAttribute);
+    return Mft->GetAttributeFromFileRecordNumber(Type, Name, FileRecordNumber, TargetFile, TargetAttribute);
 }
 
 UINT

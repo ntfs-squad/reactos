@@ -33,19 +33,15 @@ Volume::LogFileService::InitializeLFS()
     // We don't need to initialize Lfs if the volume is readonly.
     ASSERT(!DiskVolume->Configuration.IsReadOnly);
 
-    // Find the Log File.
-    Status = DiskVolume->GetFileRecord(_LogFile, &LogFile);
+    Status = DiskVolume->GetAttributeFromFileRecordNumber(TypeData,
+                                                          NULL,
+                                                          _LogFile,
+                                                          &LogFile,
+                                                          &FileDataAttr);
     if (!NT_SUCCESS(Status))
         return Status;
 
     // Initialize the logfile data buffer
-    FileDataAttr = LogFile->GetAttribute(TypeData, NULL);
-    if (!FileDataAttr)
-    {
-        Status = STATUS_FILE_CORRUPT_ERROR;
-        goto Done;
-    }
-
     LogFileSize = GetAttributeDataSize(FileDataAttr);
     LogFileData = new(NtfsPagedPool) UCHAR[LogFileSize];
     if (!LogFileData)

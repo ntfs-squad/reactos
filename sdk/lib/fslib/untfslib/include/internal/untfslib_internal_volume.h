@@ -173,7 +173,7 @@ private:
     PWCHAR UpcaseTable = nullptr;
 
     NTSTATUS
-    GetFileAttributeFromFileRecordNumber(
+    GetAttributeFromFileRecordNumber(
         _In_ AttributeType Type,
         _In_opt_ PWSTR Name,
         _In_ ULONGLONG FileRecordNumber,
@@ -213,7 +213,7 @@ public:
         _In_ PWCHAR Query,
         _Out_ PFileRecord* File);
     NTSTATUS
-    GetFileAttributeFromFileRecordNumber(
+    GetAttributeFromFileRecordNumber(
         _In_ AttributeType Type,
         _In_opt_ PWSTR Name,
         _In_ ULONGLONG FileRecordNumber,
