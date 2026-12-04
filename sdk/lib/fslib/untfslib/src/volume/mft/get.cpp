@@ -16,7 +16,6 @@ Volume::MasterFileTable::GetFileRecord(
 {
     NTSTATUS Status;
     ULONGLONG BytesRemaining;
-    BOOLEAN IsRecordInUse;
 
     NtfsAssertPagedCode();
 
@@ -24,6 +23,8 @@ Volume::MasterFileTable::GetFileRecord(
         return STATUS_INVALID_PARAMETER;
 
     *File = new(NtfsPagedPool, TAG_MFT) FileRecord(DiskVolume);
+    if (!*File)
+        return STATUS_INSUFFICIENT_RESOURCES;
 
     if (FileRecordNumber == _MFT)
     {
@@ -31,6 +32,8 @@ Volume::MasterFileTable::GetFileRecord(
         Status = DiskVolume->ReadVolume(MFTDiskOffset,
                                         FileRecordSize,
                                         (*File)->Data);
+        if (!NT_SUCCESS(Status))
+            goto Done;
         goto FileCheck;
     }
     else if (FileRecordNumber == _MFTMirr)
@@ -39,22 +42,14 @@ Volume::MasterFileTable::GetFileRecord(
         Status = DiskVolume->ReadVolume(MFTMirrDiskOffset,
                                         FileRecordSize,
                                         (*File)->Data);
+        if (!NT_SUCCESS(Status))
+            goto Done;
         goto FileCheck;
     }
 
     /* All other files are found by querying the MFT file or if that fails
      * and the file is in $MFTMirr, the MFTMirr file.
      */
-
-    // If the file record is not in use, fail.
-    Status = IsFileRecordNumberInUse(FileRecordNumber,
-                                     &IsRecordInUse);
-    if (!NT_SUCCESS(Status) || !IsRecordInUse)
-    {
-        delete *File;
-        *File = nullptr;
-        return !NT_SUCCESS(Status) ? Status : STATUS_FILE_CORRUPT_ERROR;
-    }
 
     // Grab file from $MFT or $MFTMirr
     BytesRemaining = FileRecordSize;
@@ -78,17 +73,26 @@ Volume::MasterFileTable::GetFileRecord(
     }
     if (BytesRemaining && NT_SUCCESS(Status))
         Status = STATUS_FILE_CORRUPT_ERROR;
+    if (!NT_SUCCESS(Status))
+        goto Done;
 
 FileCheck:
+    // Apply fixup for the file.
+    Status = (*File)->Fixup(Apply);
+    if (!NT_SUCCESS(Status))
+        goto Done;
+
+    // Check if file record is marked as in use.
+    if (!FileRecordFlag(*File, FR_IN_USE))
+    {
+        Status = STATUS_NOT_FOUND;
+        goto Done;
+    }
+
     /* TODO: More extensive checking needed to pass file check here.
      * Probably need to make sure attributes are aligned to 8-byte boundaries
      * and that the length of attributes make sense.
      */
-    if (!NT_SUCCESS(Status))
-        goto Done;
-
-    // Apply fixup for the file.
-    Status = (*File)->Fixup(Apply);
 
 Done:
     if (!NT_SUCCESS(Status))
@@ -100,6 +104,7 @@ Done:
             && FileRecordNumber != _MFT
             && FileRecordNumber != _MFTMirr)
             return GetFileRecord(FileRecordNumber, File, TRUE);
+        return Status;
     }
     return Status;
 }
