@@ -10,8 +10,8 @@
 
 #define BytesPerCluster(Volume) (Volume->BytesPerSector * Volume->SectorsPerCluster)
 #define FileRef(Key) ((Key)->Entry->Data.Directory.IndexedFile)
-#define FileRecordIsDirectory(_File) \
-    (!!(_File->Header->Flags & FR_IS_DIRECTORY))
+#define FileRecordFlag(_File, _Flag) \
+    (!!((_File)->Header->Flags & _Flag))
 #define IsFileRecordInMFTMirr(FileRecordNumber) \
     ((FileRecordNumber) < max(4u, BytesPerCluster(DiskVolume) / FileRecordSize))
 #define LONGLONG_SIGN_EXTEND(Number, Bytes) \

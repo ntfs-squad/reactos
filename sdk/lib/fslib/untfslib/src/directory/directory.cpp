@@ -162,7 +162,7 @@ NTSTATUS
 Directory::LoadDirectory(_In_ PFileRecord File,
                          _In_ BOOL SkipShortNameMarking)
 {
-    if (!FileRecordIsDirectory(File))
+    if (!FileRecordFlag(File, FR_IS_DIRECTORY))
         return STATUS_NOT_A_DIRECTORY;
 
     BTreeNode NewRoot;

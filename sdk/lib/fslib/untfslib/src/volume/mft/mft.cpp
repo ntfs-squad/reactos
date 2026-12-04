@@ -186,7 +186,6 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
                                             File->Data,
                                             &FRSize,
                                             &FileRecordOffset);
-
         if (!NT_SUCCESS(Status))
         {
             DPRINT1("Unable to write to MFT Mirror! (Status: 0x%X)\n", Status);
@@ -196,7 +195,6 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
 
     // Undo the fixup array to fix the file record in memory.
     Status = File->Fixup(Apply);
-
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to revert fixup! (Status: 0x%X)\n", Status);
@@ -213,37 +211,19 @@ Volume::MasterFileTable::IsFileRecordNumberInUse(
     _In_  ULONGLONG FileRecordNumber,
     _Out_ PBOOLEAN InUse)
 {
-#if 0
     NTSTATUS Status;
-    USHORT Bitmask;
     UCHAR BitmapSection;
-    ULONGLONG Size;
 
-    /* This code consistently fails an assertion:
-     * .\drivers\storage\class\disk\disk.c(589): residualOffset == 0
-     */
-
-    Size = 1;
+    ULONGLONG Size = 1;
     Status = MFTFile->CopyData(TypeBitmap,
                                NULL,
                                &BitmapSection,
                                &Size,
                                FileRecordNumber >> 3);
-
-    Bitmask = 1 << (FileRecordNumber % 8);
-
     if(!NT_SUCCESS(Status))
-    {
-        DPRINT1("Failed to get bitmap!\n");
         return Status;
-    }
 
+    USHORT Bitmask = 1 << (FileRecordNumber % 8);
     *InUse = !!(BitmapSection & Bitmask);
-    return STATUS_SUCCESS;
-#else
-    UNREFERENCED_PARAMETER(FileRecordNumber);
-
-    *InUse = TRUE;
-    return STATUS_SUCCESS;
-#endif
+    return Status;
 }
