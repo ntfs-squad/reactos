@@ -13,6 +13,52 @@
 #include <debug.h>
 #include "untfslib_internal.h"
 
+void* __cdecl operator new(size_t Size, NTFS_POOL PoolType, ULONG Tag) noexcept
+{
+    UNREFERENCED_PARAMETER(PoolType);
+    UNREFERENCED_PARAMETER(Tag);
+
+    Size = (Size != 0) ? Size : 1;
+    void* Object = HeapAlloc(GetProcessHeap(), 0, Size);
+#if DBG
+    if (Object)
+        FillMemory(Object, Size, 0xCD);
+#endif
+    return Object;
+}
+
+void* __cdecl operator new(size_t Size, NTFS_POOL PoolType) noexcept
+{
+    return ::operator new(Size, PoolType, TAG_NTFS);
+}
+
+void* __cdecl operator new[](size_t Size, NTFS_POOL PoolType, ULONG Tag) noexcept
+{
+    return ::operator new(Size, PoolType, Tag);
+}
+
+void* __cdecl operator new[](size_t Size, NTFS_POOL PoolType) noexcept
+{
+    return ::operator new(Size, PoolType, TAG_NTFS);
+}
+
+void __cdecl operator delete(void* Object)
+{
+    if (Object)
+        HeapFree(GetProcessHeap(), 0, Object);
+}
+
+void __cdecl operator delete(void* Object, size_t Size)
+{
+    UNREFERENCED_PARAMETER(Size);
+    ::operator delete(Object);
+}
+
+void __cdecl operator delete[](void* Object)
+{
+    ::operator delete(Object);
+}
+
 /* In theory, as documented, we can call ReadFile() and WriteFile() with any
  * length. In practice, if the length is larger than what can be represented
  * in one MDL, it fails -- even on Windows. The maximum size that can be
@@ -127,28 +173,6 @@ NtfsDiskInitializeUm(
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-void*
-NtfsAllocatePoolWithTag(NTFS_POOL PoolType, size_t Size, ULONG Tag)
-{
-    UNREFERENCED_PARAMETER(PoolType);
-    UNREFERENCED_PARAMETER(Tag);
-    return HeapAlloc(GetProcessHeap(), 0, Size);
-}
-
-void
-NtfsFreePool(void* pObject)
-{
-    HeapFree(GetProcessHeap(), 0, pObject);
-}
-
-void
-NtfsFillMemory(_In_ PVOID Buffer,
-               _In_ size_t Size,
-               _In_ UCHAR Value)
-{
-    FillMemory(Buffer, Size, Value);
-}
 
 VOID
 NtfsAssertPagedCode(VOID)
