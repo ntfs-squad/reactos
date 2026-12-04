@@ -15,7 +15,7 @@ MasterFileTable::GetFileRecord(
     _In_ BOOL MftMirrorPass)
 {
     NTSTATUS Status;
-    ULONGLONG BytesToRead;
+    ULONGLONG BytesRemaining;
     BOOLEAN IsRecordInUse;
 
     NtfsAssertPagedCode();
@@ -24,7 +24,6 @@ MasterFileTable::GetFileRecord(
         return STATUS_INVALID_PARAMETER;
 
     *File = new(NtfsPagedPool, TAG_MFT) FileRecord(DiskVolume);
-    BytesToRead = FileRecordSize;
 
     if (FileRecordNumber == _MFT)
     {
@@ -58,13 +57,14 @@ MasterFileTable::GetFileRecord(
     }
 
     // Grab file from $MFT or $MFTMirr
+    BytesRemaining = FileRecordSize;
     if (!MftMirrorPass)
     {
         ASSERT(MFTFile);
         Status = MFTFile->CopyData(TypeData,
                                    NULL,
                                    (*File)->Data,
-                                   &BytesToRead,
+                                   &BytesRemaining,
                                    FileRecordOffset(FileRecordNumber));
     }
     else
@@ -73,19 +73,26 @@ MasterFileTable::GetFileRecord(
         Status = MFTMirrFile->CopyData(TypeData,
                                        NULL,
                                        (*File)->Data,
-                                       &BytesToRead,
+                                       &BytesRemaining,
                                        FileRecordOffset(FileRecordNumber));
     }
+    if (BytesRemaining && NT_SUCCESS(Status))
+        Status = STATUS_FILE_CORRUPT_ERROR;
 
 FileCheck:
     /* TODO: More extensive checking needed to pass file check here.
      * Probably need to make sure attributes are aligned to 8-byte boundaries
      * and that the length of attributes make sense.
      */
-    if (!NT_SUCCESS(Status) ||
-        !(RtlCompareMemory((*File)->Header->Header.TypeID, "FILE", 4) == 4))
+    if (!NT_SUCCESS(Status))
+        goto Done;
+
+    // Apply fixup for the file.
+    Status = (*File)->Fixup(Apply);
+
+Done:
+    if (!NT_SUCCESS(Status))
     {
-        DPRINT1("Failed to get file %I64u from $MFT%s!\n", FileRecordNumber, MftMirrorPass ? "Mirr" : "");
         delete *File;
         *File = nullptr;
         if (IsFileRecordInMFTMirr(FileRecordNumber)
@@ -93,18 +100,7 @@ FileCheck:
             && FileRecordNumber != _MFT
             && FileRecordNumber != _MFTMirr)
             return GetFileRecord(FileRecordNumber, File, TRUE);
-        return STATUS_FILE_CORRUPT_ERROR;
     }
-
-    // Apply fixup for the file.
-    Status = (*File)->ApplyFixup();
-    if (!NT_SUCCESS(Status))
-    {
-        DPRINT1("File corruption detected!\n");
-        delete *File;
-        *File = nullptr;
-    }
-
     return Status;
 }
 

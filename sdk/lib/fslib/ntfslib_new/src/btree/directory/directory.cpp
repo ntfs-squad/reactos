@@ -9,40 +9,6 @@
 #include "ntfslib_new_internal.h"
 
 NTSTATUS
-Directory::VerifyUpdateSequenceArray(PNTFSRecordHeader Record)
-{
-    const ULONG BytesPerSector = DiskVolume->BytesPerSector;
-    const ULONG RecordSize = BytesPerIndexRecord(DiskVolume);
-    const ULONG UsaOffset = Record->UpdateSequenceOffset;
-    const ULONG UsaCount = Record->SizeOfUpdateSequence;
-    const PUSHORT UpdateSequenceArray = (PUSHORT)((PUCHAR)Record + UsaOffset);
-    const USHORT UpdateSequenceNumber = UpdateSequenceArray[0];
-    PUSHORT SectorEnd;
-
-    /* Check for corruption based on incompatible Usa data. */
-    if (UsaCount == 0 ||
-        UsaCount - 1 > RecordSize / BytesPerSector ||
-        UsaOffset > RecordSize ||
-        UsaCount > (RecordSize - UsaOffset) / sizeof(USHORT))
-    {
-        return STATUS_FILE_CORRUPT_ERROR;
-    }
-
-    /* The end of a sector in a file record should always be the
-     * Update Sequence Number (USN).
-     */
-    for (ULONG Index = 1; Index < UsaCount; ++Index)
-    {
-        SectorEnd = (PUSHORT)((PUCHAR)Record + (Index * BytesPerSector) - sizeof(USHORT));
-        if (*SectorEnd != UpdateSequenceNumber)
-            return STATUS_FILE_CORRUPT_ERROR;
-        *SectorEnd = UpdateSequenceArray[Index];
-    }
-
-    return STATUS_SUCCESS;
-}
-
-NTSTATUS
 Directory::CreateNode(_In_ PFileRecord File,
                       _In_ PAttribute IndexAllocation,
                       _Inout_ PBTreeKey ParentKey)
@@ -64,15 +30,12 @@ Directory::CreateNode(_In_ PFileRecord File,
                             reinterpret_cast<PUCHAR>(Buffer),
                             &BytesRemaining,
                             GetAllocationOffsetFromVCN(Vcn));
+    if (BytesRemaining && NT_SUCCESS(Status))
+        Status = STATUS_FILE_CORRUPT_ERROR;
     if (!NT_SUCCESS(Status))
         goto Done;
-    if (BytesRemaining || RtlCompareMemory(Buffer->RecordHeader.TypeID, "INDX", 4) != 4)
-    {
-        Status = STATUS_FILE_CORRUPT_ERROR;
-        goto Done;
-    }
 
-    Status = VerifyUpdateSequenceArray(&Buffer->RecordHeader);
+    Status = Fixup(Apply, &Buffer->RecordHeader);
     if (!NT_SUCCESS(Status))
         goto Done;
     if (Buffer->VCN != Vcn)
@@ -333,4 +296,12 @@ Directory::GetShortNameKey(_In_ PBTreeKey Key,
 Directory::Directory(_In_ PVolume DiskVolume)
 {
     this->DiskVolume = DiskVolume;
+}
+
+NTSTATUS
+Directory::Fixup(_In_ FixupAction Action,
+                 _In_ PNtfsRecordHeader Record)
+{
+    return FixupWorker(BytesPerIndexRecord(DiskVolume),
+                       Record, Action, "INDX");
 }

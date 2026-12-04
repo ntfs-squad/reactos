@@ -42,6 +42,12 @@ MasterFileTable::InitializeMft(_In_ BOOL AttemptedMftRecovery)
 {
     NTSTATUS Status;
 
+    if (FileRecordSize < sizeof(FileRecordHeader))
+    {
+        Status = STATUS_FILE_CORRUPT_ERROR;
+        goto Done;
+    }
+
     // Initialize $MFT
     Status = GetFileRecord(_MFT, &MFTFile);
     if (!NT_SUCCESS(Status))
@@ -148,7 +154,7 @@ MasterFileTable::WriteFileRecordToMFT(_In_ PFileRecord File)
     // TODO: Add logging here
 
     // Insert the fixup array into the file record in memory.
-    Status = File->CommitFixup();
+    Status = File->Fixup(Commit);
 
     if (!NT_SUCCESS(Status))
     {
@@ -188,7 +194,7 @@ MasterFileTable::WriteFileRecordToMFT(_In_ PFileRecord File)
     }
 
     // Undo the fixup array to fix the file record in memory.
-    Status = File->ApplyFixup();
+    Status = File->Fixup(Apply);
 
     if (!NT_SUCCESS(Status))
     {

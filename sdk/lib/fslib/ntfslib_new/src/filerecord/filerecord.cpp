@@ -23,3 +23,13 @@ FileRecord::~FileRecord()
     if (Data)
         delete[] Data;
 }
+
+NTSTATUS
+FileRecord::Fixup(_In_ FixupAction Action)
+{
+    if (Header->AllocatedSize != DiskVolume->MFT->FileRecordSize)
+        return STATUS_FILE_CORRUPT_ERROR;
+
+    return FixupWorker(DiskVolume->MFT->FileRecordSize,
+                       &(Header->Header), Action, "FILE");
+}
