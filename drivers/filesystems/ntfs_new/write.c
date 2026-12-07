@@ -43,9 +43,6 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     }
 
     DiskVolume = ((PVolumeContextBlock)VolumeDeviceObject->DeviceExtension)->DiskVolume;
-
-    DPRINT1("NtfsFsdWrite() called!\n");
-
     if (NtfsVolumeIsReadOnly(DiskVolume))
     {
         // Disk is read-only. Don't try to write anything.
@@ -72,24 +69,12 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     {
         Status = NtfsVolumeGetFileRecordFromQuery(DiskVolume,
                                                   FileObj->FileName.Buffer,
-                                                  &FileRec);
-
+                                                  &FileRec,
+                                                  &RequestedType,
+                                                  &RequestedStream);
         if (!NT_SUCCESS(Status))
         {
             DPRINT1("Unable to find file record!\n");
-            Status = STATUS_INVALID_PARAMETER;
-            goto Done;
-        }
-
-        Status = NtfsVolumeGetADSPreference(DiskVolume,
-                                            FileObj->FileName.Buffer,
-                                            &RequestedType,
-                                            &RequestedStream);
-
-        if (!NT_SUCCESS(Status))
-        {
-            DPRINT1("Unable to find ADS preferences!\n");
-            ExFreePool(FileRec);
             Status = STATUS_INVALID_PARAMETER;
             goto Done;
         }
@@ -101,17 +86,12 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                                          Buffer,
                                          &Length,
                                          &ByteOffset);
+    if (!NT_SUCCESS(Status))
+        goto Done;
 
-    if (NT_SUCCESS(Status))
-    {
-        if (IrpSp->FileObject->Flags & FO_SYNCHRONOUS_IO)
-        {
-            // Advance file pointer
-            IrpSp->FileObject->CurrentByteOffset.QuadPart = ByteOffset.QuadPart + Length;
-        }
-
-        Information = Length;
-    }
+    Information = Length;
+    if (IrpSp->FileObject->Flags & FO_SYNCHRONOUS_IO)
+        IrpSp->FileObject->CurrentByteOffset.QuadPart = ByteOffset.QuadPart + Length;
 
 Done:
     Irp->IoStatus.Status = Status;

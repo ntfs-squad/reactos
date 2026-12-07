@@ -38,15 +38,6 @@ NtfsDirectoryGetFileBothDirInfo(
     _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
     _Inout_ PULONG BufferLength);
 
-/* HACK: This is only temporary as I refactor this out of the public API. */
-EXTERN_C
-NTSTATUS
-NtfsVolumeGetADSPreference(
-    _In_ PNtfsVolume DiskVolume,
-    _In_opt_ PWSTR FileName,
-    _Out_ AttributeType* RequestedType,
-    _Out_ PWSTR* RequestedStream);
-
 #define GetUserBuffer(Irp) Irp->MdlAddress ?\
 MmGetSystemAddressForMdlSafe(Irp->MdlAddress, ((Irp->Flags & IRP_PAGING_IO) ? HighPagePriority : NormalPagePriority)) :\
 Irp->UserBuffer

@@ -10,19 +10,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-NTSTATUS
-NtfsVolumeGetADSPreference(
-    _In_ PNtfsVolume DiskVolume,
-    _In_opt_ PWSTR FileName,
-    _Out_ AttributeType* RequestedType,
-    _Out_ PWSTR* RequestedStream)
-{
-    return reinterpret_cast<PVolume>(DiskVolume)->GetADSPreference(FileName,
-                                                                   RequestedType,
-                                                                   RequestedStream);
-}
-
 ULONG
 NtfsVolumeGetBytesPerSector(
     _In_ PNtfsVolume DiskVolume)
@@ -76,10 +63,14 @@ NTSTATUS
 NtfsVolumeGetFileRecordFromQuery(
     _In_ PNtfsVolume DiskVolume,
     _In_ PWCHAR Query,
-    _Out_ PNtfsFileRecord* File)
+    _Out_ PNtfsFileRecord* File,
+    _Out_ AttributeType* RequestedType,
+    _Out_ PWSTR* RequestedStream)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetFileRecordFromQuery(Query,
-                                                                         reinterpret_cast<PFileRecord*>(File));
+                                                                         reinterpret_cast<PFileRecord*>(File),
+                                                                         RequestedType,
+                                                                         RequestedStream);
 }
 
 NTSTATUS

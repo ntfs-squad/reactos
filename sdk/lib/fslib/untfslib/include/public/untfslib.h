@@ -353,7 +353,9 @@ NTSTATUS
 NtfsVolumeGetFileRecordFromQuery(
     _In_ PNtfsVolume DiskVolume,
     _In_ PWCHAR Query,
-    _Out_ PNtfsFileRecord* File);
+    _Out_ PNtfsFileRecord* File,
+    _Out_ AttributeType* RequestedType,
+    _Out_ PWSTR* RequestedStream);
 
 VOID
 NtfsVolumeGetVersion(

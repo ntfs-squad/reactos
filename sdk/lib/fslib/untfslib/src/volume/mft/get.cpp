@@ -157,13 +157,18 @@ Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
 NTSTATUS
 Volume::MasterFileTable::GetFileRecordFromQuery(
     _In_ PWCHAR Query,
-    _Out_ PFileRecord* File)
+    _Out_ PFileRecord* File,
+    _Out_ AttributeType* RequestedType,
+    _Out_ PWSTR* RequestedStream)
 {
     NTSTATUS Status;
     PFileRecord Record;
 
     if (!Query)
         return STATUS_INVALID_PARAMETER;
+
+    *RequestedType = TypeData;
+    *RequestedStream = nullptr;
 
     if (*Query == L'\\')
         ++Query;
@@ -211,10 +216,46 @@ Volume::MasterFileTable::GetFileRecordFromQuery(
         if (!NT_SUCCESS(Status))
             return Status;
 
-        /* If the next separator is not a backslash, break.
-         * Either, the path is already at its end;
-         * Or it's on the ADS operator ':', which all use the same file record.
-         */
+        // A stream has the form filename:stream[:$TYPE].
+        if (*End == L':')
+        {
+            PWSTR ADSPtr = End + 1;
+            PWSTR ADSTypePtr = wcschr(ADSPtr, L':');
+            if (ADSTypePtr)
+            {
+                // The attribute type lookup uppercases its input.
+                WCHAR TypeName[RTL_NUMBER_OF_FIELD(AttrDefEntry, Label)];
+                SIZE_T TypeLength = wcslen(ADSTypePtr + 1);
+                if (TypeLength >= RTL_NUMBER_OF(TypeName))
+                {
+                    delete Record;
+                    return STATUS_OBJECT_NAME_INVALID;
+                }
+                RtlCopyMemory(TypeName, ADSTypePtr + 1, (TypeLength + 1) * sizeof(WCHAR));
+                Status = DiskVolume->GetAttributeTypeFromName(TypeName, RequestedType);
+                if (!NT_SUCCESS(Status))
+                {
+                    delete Record;
+                    return STATUS_OBJECT_NAME_INVALID;
+                }
+
+                // filename::$TYPE selects the unnamed attribute.
+                if (ADSTypePtr == ADSPtr)
+                    break;
+            }
+
+            SIZE_T StreamNameLength = ADSTypePtr ? ADSTypePtr - ADSPtr : wcslen(ADSPtr);
+            *RequestedStream = new(NtfsNonPagedPool) WCHAR[StreamNameLength + 1];
+            if (!*RequestedStream)
+            {
+                delete Record;
+                return STATUS_INSUFFICIENT_RESOURCES;
+            }
+
+            RtlCopyMemory(*RequestedStream, ADSPtr, StreamNameLength * sizeof(WCHAR));
+            (*RequestedStream)[StreamNameLength] = L'\0';
+        }
+
         if (*End != L'\\')
             break;
 

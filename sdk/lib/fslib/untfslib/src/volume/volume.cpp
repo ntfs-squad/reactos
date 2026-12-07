@@ -232,9 +232,11 @@ Volume::GetFileRecord(
 NTSTATUS
 Volume::GetFileRecordFromQuery(
     _In_ PWCHAR Query,
-    _Out_ PFileRecord* File)
+    _Out_ PFileRecord* File,
+    _Out_ AttributeType* RequestedType,
+    _Out_ PWSTR* RequestedStream)
 {
-    return Mft->GetFileRecordFromQuery(Query, File);
+    return Mft->GetFileRecordFromQuery(Query, File, RequestedType, RequestedStream);
 }
 
 NTSTATUS

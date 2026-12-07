@@ -27,7 +27,9 @@ public:
     NTSTATUS
     GetFileRecordFromQuery(
         _In_ PWCHAR Query,
-        _Out_ PFileRecord* File);
+        _Out_ PFileRecord* File,
+        _Out_ AttributeType* RequestedType,
+        _Out_ PWSTR* RequestedStream);
     NTSTATUS
     GetMftInformation(
         _Out_ PNtfsMasterFileTableInfo MftInformation) const;
@@ -153,11 +155,6 @@ public:
     Initialize(
         _In_ const BootSector* PartitionBootSector,
         _In_opt_ PNtfsConfiguration Configuration);
-    NTSTATUS
-    GetADSPreference(
-        _In_ PWSTR FileNameQuery,
-        _Out_ AttributeType* RequestedType,
-        _Out_ PWSTR* RequestedStream);
 
     // ./sanity.cpp
     // These functions will likely be removed before the driver is released.
@@ -211,7 +208,9 @@ public:
     NTSTATUS
     GetFileRecordFromQuery(
         _In_ PWCHAR Query,
-        _Out_ PFileRecord* File);
+        _Out_ PFileRecord* File,
+        _Out_ AttributeType* RequestedType,
+        _Out_ PWSTR* RequestedStream);
     NTSTATUS
     GetAttributeFromFileRecordNumber(
         _In_ AttributeType Type,

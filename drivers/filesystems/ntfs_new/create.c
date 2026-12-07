@@ -35,9 +35,8 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     UINT8 Disposition;
     USHORT FileNameLength;
     BOOLEAN IsVolume;
-    PFileContextBlock FileCB;
     PNtfsVolume DiskVolume;
-    PNtfsFileRecord CurrentFile = NULL;
+    PFileContextBlock FileCB = NULL;
     PAttribute DataAttr;
 
     if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
@@ -74,24 +73,44 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
             Status = STATUS_INVALID_PARAMETER;
             goto Done;
         }
-
-        goto InitializeFcb;
     }
+
+    FileObject->FsContext = ExAllocatePoolZero(NonPagedPool,
+                                               sizeof(FileContextBlock),
+                                               TAG_NTFS);
+    FileCB = FileObject->FsContext;
+    if (!FileCB)
+    {
+        Status = STATUS_INSUFFICIENT_RESOURCES;
+        goto Done;
+    }
+
+    if (IsVolume)
+        goto InitializeFcb;
 
 #if 0
     // TODO: Check file access rights for user requests or SL_FORCE_ACCESS_CHECK.
     BOOL PerformAccessChecks = (Irp->RequestorMode == UserMode) ||
                                (IrpSp->Flags & SL_FORCE_ACCESS_CHECK);
 #endif
+
     // Try to find the requested file record.
     Status = NtfsVolumeGetFileRecordFromQuery(DiskVolume,
                                               FileObject->FileName.Buffer,
-                                              &CurrentFile);
+                                              &FileCB->FileRec,
+                                              &FileCB->RequestedType,
+                                              &FileCB->RequestedStream);
+    if (Status == STATUS_OBJECT_NAME_INVALID)
+    {
+        Information = FILE_DOES_NOT_EXIST;
+        goto Done;
+    }
+    if (Status == STATUS_INSUFFICIENT_RESOURCES)
+        goto Done;
 
     /* What we do here depends on the CreateDisposition value.
      * See https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntcreatefile
      */
-
     if (NT_SUCCESS(Status))
     {
         // The file was found.
@@ -101,7 +120,6 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         {
             Status = STATUS_INVALID_PARAMETER;
             Information = FILE_EXISTS;
-            NtfsFileRecordDestroy(CurrentFile);
             goto Done;
         }
 
@@ -122,7 +140,7 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                  * Algorithm will probably be something like:
                  *     - Call MFT to allocate a new file record.
                  *     - Add $FILE_NAME attribute to parent directory tree.
-                 *     - Set new file record to CurrentFile to open it.
+                 *     - Set FileCB->FileRec to the new file record.
                  * MFT will handle finding a free RecordID and calling LFS.
                  */
                 DPRINT1("File creation not implemented! File: \"%S\"\n",
@@ -142,35 +160,15 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     }
 
 InitializeFcb:
-    // Create file context block.
-    FileCB = (PFileContextBlock)ExAllocatePoolZero(NonPagedPool,
-                                                   sizeof(FileContextBlock),
-                                                   TAG_NTFS);
-    if (!FileCB)
-    {
-        Status = STATUS_INSUFFICIENT_RESOURCES;
-        NtfsFileRecordDestroy(CurrentFile);
-        goto Done;
-    }
-
-    FileObject->FsContext = FileCB;
-    FileCB->FileRec = CurrentFile;
     FsRtlInitializeFileLock(&FileCB->FileLock, NULL, NULL);
-
     Status = ExInitializeResourceLite(&FileCB->MainResource);
     if (!NT_SUCCESS(Status))
-    {
-        NtfsDestroyFileContextBlock(Irp);
         goto Done;
-    }
     FileCB->CommonFCBHeader.Resource = &FileCB->MainResource;
 
     Status = ExInitializeResourceLite(&FileCB->PagingIoResource);
     if (!NT_SUCCESS(Status))
-    {
-        NtfsDestroyFileContextBlock(Irp);
         goto Done;
-    }
     FileCB->CommonFCBHeader.PagingIoResource = &FileCB->PagingIoResource;
 
     ExInitializeFastMutex(&FileCB->HeaderMutex);
@@ -206,7 +204,6 @@ InitializeFcb:
     {
         Status = STATUS_INSUFFICIENT_RESOURCES;
         Information = FILE_DOES_NOT_EXIST;
-        NtfsDestroyFileContextBlock(Irp);
         goto Done;
     }
     RtlCopyMemory(FileNameBuffer,
@@ -217,24 +214,11 @@ InitializeFcb:
     FileCB->FileName.MaximumLength = FileNameLength;
     // NOTE: FileNameBuffer gets freed when the FileCB is cleaned up.
 
-    // Get ADS Preferences for the file.
-    Status = NtfsVolumeGetADSPreference(DiskVolume,
-                                        FileObject->FileName.Buffer,
-                                        &FileCB->RequestedType,
-                                        &FileCB->RequestedStream);
-    if (!NT_SUCCESS(Status))
-    {
-        Information = FILE_DOES_NOT_EXIST;
-        NtfsDestroyFileContextBlock(Irp);
-        goto Done;
-    }
-
-    DataAttr = NtfsFileRecordGetAttribute(CurrentFile, FileCB->RequestedType, FileCB->RequestedStream);
+    DataAttr = NtfsFileRecordGetAttribute(FileCB->FileRec, FileCB->RequestedType, FileCB->RequestedStream);
     if (!DataAttr && (FileCB->RequestedStream || FileCB->RequestedType != TypeData))
     {
         Status = STATUS_OBJECT_NAME_NOT_FOUND;
         Information = FILE_DOES_NOT_EXIST;
-        NtfsDestroyFileContextBlock(Irp);
         goto Done;
     }
 
@@ -251,14 +235,13 @@ InitializeFcb:
     {
         Status = STATUS_INSUFFICIENT_RESOURCES;
         Information = FILE_DOES_NOT_EXIST;
-        NtfsDestroyFileContextBlock(Irp);
         goto Done;
     }
 
     RtlZeroMemory(&FileCB->StreamCB->SectionObjectPointers,
                   sizeof(SECTION_OBJECT_POINTERS));
 
-    if (NtfsFileRecordGetHeader(CurrentFile)->Flags & FR_IS_DIRECTORY)
+    if (NtfsFileRecordGetHeader(FileCB->FileRec)->Flags & FR_IS_DIRECTORY)
     {
         // Set up btree for this file
         FileCB->FileDir = NtfsDirectoryCreate(DiskVolume);
@@ -266,7 +249,6 @@ InitializeFcb:
         {
             Status = STATUS_INSUFFICIENT_RESOURCES;
             Information = FILE_DOES_NOT_EXIST;
-            NtfsDestroyFileContextBlock(Irp);
             goto Done;
         }
 
@@ -274,7 +256,6 @@ InitializeFcb:
         if (!NT_SUCCESS(Status))
         {
             Information = FILE_DOES_NOT_EXIST;
-            NtfsDestroyFileContextBlock(Irp);
             goto Done;
         }
     }
@@ -331,6 +312,8 @@ InitializeFcb:
     Information = FILE_OPENED;
 
 Done:
+    if (!NT_SUCCESS(Status) && FileCB)
+        NtfsDestroyFileContextBlock(Irp);
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = Information;
     IoCompleteRequest(Irp, IO_DISK_INCREMENT);
