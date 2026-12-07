@@ -41,7 +41,6 @@ NtfsDestroyFileContextBlock(_In_ PIRP Irp)
     }
     FileObject->FsContext = NULL;
 
-    NtfsDirectoryDestroy(FileCB->FileDir);
     NtfsFileRecordDestroy(FileCB->FileRec);
     if (FileCB->StreamCB)
         ExFreePool(FileCB->StreamCB);

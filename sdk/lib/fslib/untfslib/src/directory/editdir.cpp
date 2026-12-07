@@ -9,7 +9,8 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-Directory::AddFileToDirectory(_In_ PFileNameEx FileToAdd)
+FileRecord::Directory::AddFileToDirectory(
+    _In_ PFileNameEx FileToAdd)
 {
     /* Algorithm:
      *    - Log to LFS
@@ -17,13 +18,15 @@ Directory::AddFileToDirectory(_In_ PFileNameEx FileToAdd)
      *    - Write to disk
      */
 
+    UNREFERENCED_PARAMETER(FileToAdd);
     DPRINT1("AddFileToDirectory() called!\n");
     DPRINT1("Logging using LFS is not implemented!\n");
     return STATUS_NOT_IMPLEMENTED;
 }
 
 NTSTATUS
-Directory::RemoveFileFromDirectory(_In_ PBTreeKey FileToRemove)
+FileRecord::Directory::RemoveFileFromDirectory(
+    _In_ PBTreeKey FileToRemove)
 {
     /* Algorithm:
      *    - Log to LFS
@@ -31,6 +34,7 @@ Directory::RemoveFileFromDirectory(_In_ PBTreeKey FileToRemove)
      *    - Write to disk
      */
 
+    UNREFERENCED_PARAMETER(FileToRemove);
     DPRINT1("RemoveFileFromDirectory() called!\n");
     DPRINT1("Logging using LFS is not implemented!\n");
     return STATUS_NOT_IMPLEMENTED;

@@ -9,8 +9,22 @@ public:
     FileRecord(_In_ PVolume DiskVolume);
     ~FileRecord();
     NTSTATUS
+    Initialize();
+    NTSTATUS
     Fixup(
         _In_ FixupAction Action);
+
+    NTSTATUS
+    FindFile(
+        _Inout_ PUNICODE_STRING FileName,
+        _Out_ PULONGLONG FileRecordNumber);
+    NTSTATUS
+    GetFileBothDirInfo(
+        _In_ BOOLEAN ReturnSingleEntry,
+        _In_ BOOLEAN RestartScan,
+        _In_opt_ PUNICODE_STRING FileNameFilter,
+        _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
+        _Inout_ PULONG BufferLength);
 
     // ./find.cpp
     PAttribute
@@ -61,6 +75,8 @@ public:
         _In_ ULONGLONG Offset = 0);
 
 private:
+    class Directory;
+    Directory* DirectoryIndex = nullptr;
     PVolume DiskVolume;
 
     // ./write.cpp

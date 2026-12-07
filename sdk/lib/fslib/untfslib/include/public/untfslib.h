@@ -196,9 +196,6 @@ typedef NtfsVersion NtfsLfsClientVersion, *PNtfsLfsClientVersion;
 // =========================
 
 /* Forward declarations */
-typedef struct NtfsDirectory NtfsDirectory;
-typedef NtfsDirectory* PNtfsDirectory;
-
 typedef struct NtfsFileRecord NtfsFileRecord;
 typedef NtfsFileRecord* PNtfsFileRecord;
 
@@ -208,20 +205,6 @@ typedef NtfsVolume* PNtfsVolume;
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/* Directory functions */
-PNtfsDirectory
-NtfsDirectoryCreate(
-    _In_ PNtfsVolume DiskVolume);
-
-VOID
-NtfsDirectoryDestroy(
-    _In_opt_ PNtfsDirectory Dir);
-
-NTSTATUS
-NtfsDirectoryLoadDirectory(
-    _In_ PNtfsDirectory Dir,
-    _In_ PNtfsFileRecord File);
 
 /* FileRecord functions */
 void
@@ -394,5 +377,5 @@ NtfsVolumeSetVolumeLabel(
 // NTFS C++ Classes
 // =========================
 #ifdef __cplusplus
-// TODO: Add Pimpl classes for Volume, Directory, FileRecord.
+// TODO: Add Pimpl classes for Volume and FileRecord.
 #endif

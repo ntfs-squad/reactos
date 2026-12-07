@@ -34,7 +34,7 @@ Volume::MasterFileTable::GetFileRecord(
                                         (*File)->Data);
         if (!NT_SUCCESS(Status))
             goto Done;
-        goto FileCheck;
+        goto FileInit;
     }
     else if (FileRecordNumber == _MFTMirr)
     {
@@ -44,7 +44,7 @@ Volume::MasterFileTable::GetFileRecord(
                                         (*File)->Data);
         if (!NT_SUCCESS(Status))
             goto Done;
-        goto FileCheck;
+        goto FileInit;
     }
 
     /* All other files are found by querying the MFT file or if that fails
@@ -76,23 +76,8 @@ Volume::MasterFileTable::GetFileRecord(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-FileCheck:
-    // Apply fixup for the file.
-    Status = (*File)->Fixup(Apply);
-    if (!NT_SUCCESS(Status))
-        goto Done;
-
-    // Check if file record is marked as in use.
-    if (!FileRecordFlag(*File, FR_IN_USE))
-    {
-        Status = STATUS_NOT_FOUND;
-        goto Done;
-    }
-
-    /* TODO: More extensive checking needed to pass file check here.
-     * Probably need to make sure attributes are aligned to 8-byte boundaries
-     * and that the length of attributes make sense.
-     */
+FileInit:
+    Status = (*File)->Initialize();
 
 Done:
     if (!NT_SUCCESS(Status))
@@ -198,18 +183,10 @@ Volume::MasterFileTable::GetFileRecordFromQuery(
 
         // Find the file record that represents the current file path token.
         ULONGLONG FileRecordNumber;
-        {
-            // Optimization: We don't need to worry about short name keys for this lookup.
-            Directory Index(DiskVolume);
-            Status = Index.LoadDirectory(Record, TRUE);
-            delete Record;
-            if (!NT_SUCCESS(Status))
-                return STATUS_NOT_FOUND;
-
-            Status = Index.FindFile(&Component, &FileRecordNumber);
-        }
+        Status = Record->FindFile(&Component, &FileRecordNumber);
+        delete Record;
         if (!NT_SUCCESS(Status))
-            return Status;
+            return STATUS_NOT_FOUND;
 
         // Get the file record from the file record number
         Status = GetFileRecord(FileRecordNumber, &Record);

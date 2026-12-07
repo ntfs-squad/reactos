@@ -9,9 +9,10 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-Directory::CreateNode(_In_ PFileRecord File,
-                      _In_ PAttribute IndexAllocation,
-                      _Inout_ PBTreeKey ParentKey)
+FileRecord::Directory::CreateNode(
+    _In_ PFileRecord File,
+    _In_ PAttribute IndexAllocation,
+    _Inout_ PBTreeKey ParentKey)
 {
     NTSTATUS Status;
     const ULONG RecordSize = BytesPerIndexRecord(DiskVolume);
@@ -63,8 +64,9 @@ Done:
 }
 
 NTSTATUS
-Directory::LoadRootNode(_In_ PFileRecord File,
-                        _Inout_ PBTreeNode Node)
+FileRecord::Directory::LoadRootNode(
+    _In_ PFileRecord File,
+    _Inout_ PBTreeNode Node)
 {
     PAttribute Root = File->GetAttribute(TypeIndexRoot, NULL);
     if (!Root ||
@@ -85,12 +87,13 @@ Directory::LoadRootNode(_In_ PFileRecord File,
 }
 
 NTSTATUS
-Directory::LoadNodeEntries(_In_ PFileRecord File,
-                           _In_opt_ PAttribute IndexAllocation,
-                           _In_ const IndexNodeHeader* Header,
-                           _In_ ULONG HeaderBytes,
-                           _Inout_ PBTreeNode Node,
-                           _In_opt_ PBTreeKey ParentKey)
+FileRecord::Directory::LoadNodeEntries(
+    _In_ PFileRecord File,
+    _In_opt_ PAttribute IndexAllocation,
+    _In_ const IndexNodeHeader* Header,
+    _In_ ULONG HeaderBytes,
+    _Inout_ PBTreeNode Node,
+    _In_opt_ PBTreeKey ParentKey)
 {
     if (Header->IndexOffset < sizeof(*Header) ||
         Header->IndexOffset > Header->TotalIndexSize ||
@@ -159,8 +162,8 @@ Directory::LoadNodeEntries(_In_ PFileRecord File,
 }
 
 NTSTATUS
-Directory::LoadDirectory(_In_ PFileRecord File,
-                         _In_ BOOL SkipShortNameMarking)
+FileRecord::Directory::LoadDirectory(
+    _In_ PFileRecord File)
 {
     if (!FileRecordFlag(File, FR_IS_DIRECTORY))
         return STATUS_NOT_A_DIRECTORY;
@@ -176,29 +179,14 @@ Directory::LoadDirectory(_In_ PFileRecord File,
     NewRoot.FirstKey = OldFirstKey;
     CurrentKey = RootNode.FirstKey;
 
-    // Optimization: Skip marking short name aliases if requested.
-    // TODO: Also skip marking if short names are disabled for this volume
-    if (SkipShortNameMarking)
-       return STATUS_SUCCESS;
-
-    // Mark short-name aliases so enumeration can skip them.
-    for (PBTreeKey Key = CurrentKey; Key; Key = Key->NextInTree())
-    {
-        if (!Key->IsLastEntry() && !(Key->Flags & DIR_KEY_8DOT3))
-        {
-            PBTreeKey ShortName = GetShortNameKey(Key, FALSE);
-            if (ShortName)
-                ShortName->Flags |= DIR_KEY_8DOT3;
-        }
-    }
-
-    return STATUS_SUCCESS;
+    return Status;
 }
 
 BOOLEAN
-Directory::DoesFileNameMatch(PUNICODE_STRING NameFilter,
-                             PBTreeKey Key,
-                             BOOLEAN IgnoreCase)
+FileRecord::Directory::DoesFileNameMatch(
+    PUNICODE_STRING NameFilter,
+    PBTreeKey Key,
+    BOOLEAN IgnoreCase)
 {
     UNICODE_STRING FileNameString;
     PFileNameEx FileNameData;
@@ -235,8 +223,9 @@ Directory::DoesFileNameMatch(PUNICODE_STRING NameFilter,
 }
 
 PBTreeKey
-Directory::GetShortNameKey(_In_ PBTreeKey Key,
-                           _In_ BOOLEAN SkipNonShortNames)
+FileRecord::Directory::GetShortNameKey(
+    _In_ PBTreeKey Key,
+    _In_ BOOLEAN SkipNonShortNames)
 {
     /* Search file tree for the next entry with the same file record
      * number (FRN).
@@ -294,14 +283,16 @@ Directory::GetShortNameKey(_In_ PBTreeKey Key,
     return NULL;
 }
 
-Directory::Directory(_In_ PVolume DiskVolume)
+FileRecord::Directory::Directory(
+    _In_ PVolume DiskVolume)
 {
     this->DiskVolume = DiskVolume;
 }
 
 NTSTATUS
-Directory::Fixup(_In_ FixupAction Action,
-                 _In_ PNtfsRecordHeader Record)
+FileRecord::Directory::Fixup(
+    _In_ FixupAction Action,
+    _In_ PNtfsRecordHeader Record)
 {
     return FixupWorker(BytesPerIndexRecord(DiskVolume),
                        Record, Action, "INDX");

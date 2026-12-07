@@ -30,11 +30,11 @@
 /* HACK: This is only temporary as I refactor this out of the public API. */
 EXTERN_C
 NTSTATUS
-NtfsDirectoryGetFileBothDirInfo(
-    _In_    PNtfsDirectory Dir,
+NtfsFileRecordGetFileBothDirInfo(
+    _In_    PNtfsFileRecord File,
     _In_    BOOLEAN ReturnSingleEntry,
     _In_    BOOLEAN RestartScan,
-    _In_    PUNICODE_STRING FileNameFilter,
+    _In_opt_ PUNICODE_STRING FileNameFilter,
     _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
     _Inout_ PULONG BufferLength);
 

@@ -21,9 +21,6 @@ typedef NtfsVolume* PNtfsVolume;
 typedef struct NtfsFileRecord NtfsFileRecord;
 typedef NtfsFileRecord* PNtfsFileRecord;
 
-typedef struct NtfsDirectory NtfsDirectory;
-typedef NtfsDirectory* PNtfsDirectory;
-
 typedef struct _VolumeContextBlock
 {
     PNtfsVolume DiskVolume;
@@ -57,9 +54,6 @@ typedef struct _FCB
     // Used for Alternate Data Streams (ADS)
     AttributeType RequestedType;
     PWSTR RequestedStream;
-
-    // Used for query directory requests
-    PNtfsDirectory FileDir;
 
     // Consider moving, multiple files can point to the same stream in NTFS.
     PStreamContextBlock StreamCB;

@@ -9,7 +9,7 @@
 #include "untfslib_internal.h"
 
 BOOLEAN
-Directory::IsLegalShortNameCharacterW(_In_ WCHAR Char)
+FileRecord::Directory::IsLegalShortNameCharacterW(_In_ WCHAR Char)
 {
     /* Legal characters include:
      * 0-9, A-Z, !, #, $, %, &, ', (, ), -, @, ^, _, `, {, }, ~
@@ -36,8 +36,9 @@ Directory::IsLegalShortNameCharacterW(_In_ WCHAR Char)
  * on Windows.
  */
 BOOLEAN
-Directory::IsLegal8Dot3ShortName(_In_ PWSTR Buffer,
-                                 _In_ USHORT Length)
+FileRecord::Directory::IsLegal8Dot3ShortName(
+    _In_ PWSTR Buffer,
+    _In_ USHORT Length)
 {
     USHORT LengthBeforeDot, LengthAfterDot;
     BOOLEAN ReachedDot;

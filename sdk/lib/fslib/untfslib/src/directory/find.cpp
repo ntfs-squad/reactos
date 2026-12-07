@@ -19,8 +19,9 @@ CompareName(const PUNICODE_STRING FileName,
 }
 
 PBTreeKey
-Directory::FindKeyInNode(PUNICODE_STRING FileName,
-                         PBTreeKey Key)
+FileRecord::Directory::FindKeyInNode(
+    PUNICODE_STRING FileName,
+    PBTreeKey Key)
 {
     for (PBTreeKey CurrentKey = Key; CurrentKey; CurrentKey = CurrentKey->NextKey)
     {
@@ -38,8 +39,9 @@ Directory::FindKeyInNode(PUNICODE_STRING FileName,
 }
 
 NTSTATUS
-Directory::FindFile(_Inout_ PUNICODE_STRING FileName,
-                    _Out_   PULONGLONG FileRecordNumber)
+FileRecord::Directory::FindFile(
+    _Inout_ PUNICODE_STRING FileName,
+    _Out_ PULONGLONG FileRecordNumber)
 {
     PBTreeKey FoundKey = FindKeyInNode(FileName, RootNode.FirstKey);
     if (!FoundKey)
@@ -47,4 +49,15 @@ Directory::FindFile(_Inout_ PUNICODE_STRING FileName,
 
     *FileRecordNumber = GetFRNFromFileRef(FileRef(FoundKey));
     return STATUS_SUCCESS;
+}
+
+NTSTATUS
+FileRecord::FindFile(
+    _Inout_ PUNICODE_STRING FileName,
+    _Out_ PULONGLONG FileRecordNumber)
+{
+    if (!DirectoryIndex)
+        return STATUS_NOT_A_DIRECTORY;
+
+    return DirectoryIndex->FindFile(FileName, FileRecordNumber);
 }

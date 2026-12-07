@@ -21,8 +21,39 @@ FileRecord::FileRecord(
 
 FileRecord::~FileRecord()
 {
+    delete DirectoryIndex;
     if (Data)
         delete[] Data;
+}
+
+NTSTATUS
+FileRecord::Initialize()
+{
+    NTSTATUS Status = Fixup(Apply);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    if (!FileRecordFlag(this, FR_IN_USE))
+        return STATUS_NOT_FOUND;
+
+    /* TODO: More extensive checking needed to pass file check here.
+     * Probably need to make sure attributes are aligned to 8-byte boundaries
+     * and that the length of attributes make sense.
+     */
+
+    if (!FileRecordFlag(this, FR_IS_DIRECTORY))
+        return STATUS_SUCCESS;
+
+    Directory* Index = new(NtfsPagedPool, TAG_BTREE) Directory(DiskVolume);
+    if (!Index)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+    Status = Index->LoadDirectory(this);
+    if (NT_SUCCESS(Status))
+        DirectoryIndex = Index;
+    else
+        delete Index;
+    return Status;
 }
 
 NTSTATUS

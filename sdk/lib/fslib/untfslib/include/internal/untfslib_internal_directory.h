@@ -1,5 +1,5 @@
 #ifdef __cplusplus
-typedef class Directory : public IFixupProtected
+class FileRecord::Directory : public IFixupProtected
 {
 public:
     // ./directory.cpp
@@ -7,8 +7,7 @@ public:
         _In_ PVolume DiskVolume);
     NTSTATUS
     LoadDirectory(
-        _In_ PFileRecord File,
-        _In_ BOOL SkipShortNameMarking = FALSE);
+        _In_ PFileRecord File);
 
     // ./find.cpp
     NTSTATUS
@@ -21,7 +20,7 @@ public:
     GetFileBothDirInfo(
         _In_ BOOLEAN ReturnSingleEntry,
         _In_ BOOLEAN RestartScan,
-        _In_ PUNICODE_STRING FileNameFilter,
+        _In_opt_ PUNICODE_STRING FileNameFilter,
         _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
         _Inout_ PULONG BufferLength);
 
@@ -37,6 +36,8 @@ private:
     PVolume DiskVolume;
     BTreeNode RootNode;
     PBTreeKey CurrentKey = NULL;
+    // TODO: Consider removing
+    BOOL ShortNamesMarked = FALSE;
 
     // ./directory.cpp
     NTSTATUS
@@ -90,5 +91,5 @@ private:
     IsLegal8Dot3ShortName(
         _In_ PWSTR Buffer,
         _In_ USHORT Length);
-} *PDirectory;
+};
 #endif // __cplusplus

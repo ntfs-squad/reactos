@@ -83,8 +83,9 @@ AddKeyToBothDirInfo(_In_     PBTreeKey Key,
 }
 
 BOOLEAN
-Directory::IsEligibleForFileDir(PBTreeKey Key,
-                                PUNICODE_STRING FileNameFilter)
+FileRecord::Directory::IsEligibleForFileDir(
+    PBTreeKey Key,
+    PUNICODE_STRING FileNameFilter)
 {
     // Is this a dummy key?
     if (Key->IsLastEntry())
@@ -108,18 +109,33 @@ Directory::IsEligibleForFileDir(PBTreeKey Key,
 }
 
 NTSTATUS
-Directory::GetFileBothDirInfo(_In_    BOOLEAN ReturnSingleEntry,
-                              _In_    BOOLEAN RestartScan,
-                              _In_    PUNICODE_STRING FileNameFilter,
-                              _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
-                              _Inout_ PULONG BufferLength)
+FileRecord::Directory::GetFileBothDirInfo(
+    _In_ BOOLEAN ReturnSingleEntry,
+    _In_ BOOLEAN RestartScan,
+    _In_opt_ PUNICODE_STRING FileNameFilter,
+    _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
+    _Inout_ PULONG BufferLength)
 {
     NTSTATUS Status;
-    ULONG EntrySize, TotalBufferLength;
-    PFILE_BOTH_DIR_INFORMATION PreviousBuffer;
+    ULONG EntrySize = 0, TotalBufferLength;
+    PFILE_BOTH_DIR_INFORMATION PreviousBuffer = NULL;
 
-    EntrySize = 0;
-    PreviousBuffer = NULL;
+    // HACK: find a different way to mark short names
+    // TODO: Move this function into driver instead of in library
+    // Only enumeration needs short-name aliases marked.
+    if (!ShortNamesMarked)
+    {
+        for (PBTreeKey Key = RootNode.FirstKey; Key; Key = Key->NextInTree())
+        {
+            if (!Key->IsLastEntry() && !(Key->Flags & DIR_KEY_8DOT3))
+            {
+                PBTreeKey ShortName = GetShortNameKey(Key, FALSE);
+                if (ShortName)
+                    ShortName->Flags |= DIR_KEY_8DOT3;
+            }
+        }
+        ShortNamesMarked = TRUE;
+    }
 
     if (!CurrentKey ||
         CurrentKey->IsEndOfNode())
@@ -199,4 +215,19 @@ done:
         PreviousBuffer->NextEntryOffset = 0;
 
     return Status;
+}
+
+NTSTATUS
+FileRecord::GetFileBothDirInfo(
+    _In_ BOOLEAN ReturnSingleEntry,
+    _In_ BOOLEAN RestartScan,
+    _In_opt_ PUNICODE_STRING FileNameFilter,
+    _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
+    _Inout_ PULONG BufferLength)
+{
+    if (!DirectoryIndex)
+        return STATUS_NOT_A_DIRECTORY;
+
+    return DirectoryIndex->GetFileBothDirInfo(ReturnSingleEntry, RestartScan,
+                                              FileNameFilter, Buffer, BufferLength);
 }

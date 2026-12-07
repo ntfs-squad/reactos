@@ -218,27 +218,17 @@ static
 NTSTATUS
 GetFileBothDirectoryInformation(_In_    PFileContextBlock FileCB,
                                 _In_    UCHAR IrpFlags,
-                                _In_    PUNICODE_STRING FileNameFilter,
+                                _In_opt_ PUNICODE_STRING FileNameFilter,
                                 _Out_   PFILE_BOTH_DIR_INFORMATION Buffer,
                                 _Inout_ PULONG Length)
 {
-    PNtfsDirectory FileDir;
+    NTSTATUS Status;
     BOOLEAN ReturnSingleEntry, RestartScan;
 
-    if (!FileCB)
-    {
-        DPRINT1("INVESTIGATE ME: GetFileBothDirectoryInformation() called with NULL FileCB!\n");
+    if (!FileCB || !FileCB->FileRec)
         return STATUS_INVALID_PARAMETER;
-    }
 
-    FileDir = FileCB->FileDir;
     RestartScan = !!(IrpFlags & SL_RESTART_SCAN);
-
-    if (!FileDir)
-    {
-        DPRINT1("This is not a directory!\n");
-        return STATUS_NOT_FOUND;
-    }
 
     /* If there's no wild cards and a file name filter
      * is specified, we will only return one entry.
@@ -249,12 +239,15 @@ GetFileBothDirectoryInformation(_In_    PFileContextBlock FileCB,
     else
         ReturnSingleEntry = !!(IrpFlags & SL_RETURN_SINGLE_ENTRY);
 
-    return NtfsDirectoryGetFileBothDirInfo(FileDir,
-                                           ReturnSingleEntry,
-                                           RestartScan,
-                                           FileNameFilter,
-                                           Buffer,
-                                           Length);
+    ExEnterCriticalRegionAndAcquireResourceExclusive(&FileCB->MainResource);
+    Status = NtfsFileRecordGetFileBothDirInfo(FileCB->FileRec,
+                                             ReturnSingleEntry,
+                                             RestartScan,
+                                             FileNameFilter,
+                                             Buffer,
+                                             Length);
+    ExReleaseResourceAndLeaveCriticalRegion(&FileCB->MainResource);
+    return Status;
 }
 
 /* GLOBALS *****************************************************************/

@@ -241,25 +241,6 @@ InitializeFcb:
     RtlZeroMemory(&FileCB->StreamCB->SectionObjectPointers,
                   sizeof(SECTION_OBJECT_POINTERS));
 
-    if (NtfsFileRecordGetHeader(FileCB->FileRec)->Flags & FR_IS_DIRECTORY)
-    {
-        // Set up btree for this file
-        FileCB->FileDir = NtfsDirectoryCreate(DiskVolume);
-        if (!FileCB->FileDir)
-        {
-            Status = STATUS_INSUFFICIENT_RESOURCES;
-            Information = FILE_DOES_NOT_EXIST;
-            goto Done;
-        }
-
-        Status = NtfsDirectoryLoadDirectory(FileCB->FileDir, FileCB->FileRec);
-        if (!NT_SUCCESS(Status))
-        {
-            Information = FILE_DOES_NOT_EXIST;
-            goto Done;
-        }
-    }
-
     // Initialize cache map on first open when we have valid sizes
     {
         // Use the CommonFCBHeader fields as the canonical CC_FILE_SIZES storage
