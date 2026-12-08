@@ -218,34 +218,78 @@ static
 NTSTATUS
 GetFileBothDirectoryInformation(_In_    PFileContextBlock FileCB,
                                 _In_    UCHAR IrpFlags,
-                                _In_opt_ PUNICODE_STRING FileNameFilter,
+                                _Inout_opt_ PUNICODE_STRING FileNameFilter,
                                 _Out_   PFILE_BOTH_DIR_INFORMATION Buffer,
                                 _Inout_ PULONG Length)
 {
     NTSTATUS Status;
-    BOOLEAN ReturnSingleEntry, RestartScan;
+    PFILE_BOTH_DIR_INFORMATION PreviousEntry = NULL;
+    BOOL ReturnSingleEntry = !!(IrpFlags & SL_RETURN_SINGLE_ENTRY);
+    BOOL RestartScan = !!(IrpFlags & SL_RESTART_SCAN);
 
     if (!FileCB || !FileCB->FileRec)
         return STATUS_INVALID_PARAMETER;
 
-    RestartScan = !!(IrpFlags & SL_RESTART_SCAN);
-
-    /* If there's no wild cards and a file name filter
+    /* Optimization: If there's no wild cards and a file name filter
      * is specified, we will only return one entry.
      */
     if (FileNameFilter &&
         !ContainsWildcard(FileNameFilter))
         ReturnSingleEntry = TRUE;
-    else
-        ReturnSingleEntry = !!(IrpFlags & SL_RETURN_SINGLE_ENTRY);
 
     ExEnterCriticalRegionAndAcquireResourceExclusive(&FileCB->MainResource);
-    Status = NtfsFileRecordGetFileBothDirInfo(FileCB->FileRec,
-                                             ReturnSingleEntry,
-                                             RestartScan,
-                                             FileNameFilter,
-                                             Buffer,
-                                             Length);
+    for (;;)
+    {
+        PFileNameEx Name, ShortName;
+        Status = NtfsFileRecordFindNextFile(FileCB->FileRec, RestartScan, FileNameFilter, &Name, &ShortName);
+        if (!NT_SUCCESS(Status))
+            break;
+        RestartScan = FALSE;
+
+        ULONG NameLength = Name->NameLength * sizeof(WCHAR);
+        ULONG EntrySize = (ULONG)ALIGN_UP(sizeof(*Buffer) + NameLength, LONGLONG);
+        if (*Length < EntrySize)
+        {
+            NtfsFileRecordRetryOnNextFile(FileCB->FileRec);
+            break;
+        }
+
+        Buffer->NextEntryOffset = EntrySize;
+        Buffer->FileIndex = 0;
+        Buffer->CreationTime.QuadPart = Name->CreationTime;
+        Buffer->LastAccessTime.QuadPart = Name->LastAccessTime;
+        Buffer->LastWriteTime.QuadPart = Name->LastWriteTime;
+        Buffer->ChangeTime.QuadPart = Name->ChangeTime;
+        Buffer->EndOfFile.QuadPart = Name->DataSize;
+        Buffer->AllocationSize.QuadPart = Name->AllocatedSize;
+        Buffer->FileAttributes = Name->Flags;
+        if (Name->Flags & FN_DIRECTORY)
+            Buffer->FileAttributes |= FILE_ATTRIBUTE_DIRECTORY;
+        Buffer->FileNameLength = NameLength;
+        Buffer->EaSize = Name->Extended.EAInfo.PackedEASize;
+        RtlCopyMemory(Buffer->FileName, Name->Name, NameLength);
+
+        Buffer->ShortNameLength = 0;
+        RtlZeroMemory(Buffer->ShortName, sizeof(Buffer->ShortName));
+        if (ShortName)
+        {
+            Buffer->ShortNameLength = ShortName->NameLength * sizeof(WCHAR);
+            RtlCopyMemory(Buffer->ShortName, ShortName->Name, Buffer->ShortNameLength);
+        }
+
+        *Length -= EntrySize;
+        PreviousEntry = Buffer;
+        if (ReturnSingleEntry)
+            break;
+
+        Buffer = (PFILE_BOTH_DIR_INFORMATION)((PUCHAR)Buffer + EntrySize);
+    }
+    if (PreviousEntry)
+    {
+        PreviousEntry->NextEntryOffset = 0;
+        if (Status == STATUS_NO_MORE_FILES)
+            Status = STATUS_SUCCESS;
+    }
     ExReleaseResourceAndLeaveCriticalRegion(&FileCB->MainResource);
     return Status;
 }

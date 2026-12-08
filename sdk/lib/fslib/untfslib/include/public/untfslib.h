@@ -219,6 +219,18 @@ PUCHAR
 NtfsFileRecordGetData(
     _In_ NtfsFileRecord* FileRecord);
 
+NTSTATUS
+NtfsFileRecordFindNextFile(
+    _In_ PNtfsFileRecord File,
+    _In_ BOOL RestartScan,
+    _Inout_opt_ PUNICODE_STRING FileNameFilter,
+    _Outptr_ PFileNameEx* Name,
+    _Outptr_result_maybenull_ PFileNameEx* ShortName);
+
+VOID
+NtfsFileRecordRetryOnNextFile(
+    _In_ PNtfsFileRecord File);
+
 PAttribute
 NtfsFileRecordGetAttribute(
     _In_ NtfsFileRecord* FileRecord,

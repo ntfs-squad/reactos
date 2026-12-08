@@ -7,83 +7,9 @@
  */
 
 #include "untfslib_internal.h"
-#define GetWStrLength(x) ((x) * sizeof(WCHAR))
-#define MAX_SHORTNAME_LENGTH 12
-
-static
-NTSTATUS
-AddKeyToBothDirInfo(_In_     PBTreeKey Key,
-                    _In_opt_ PBTreeKey ShortNameKey,
-                    _In_     BOOLEAN IsLastEntry,
-                    _Inout_  PFILE_BOTH_DIR_INFORMATION Buffer,
-                    _Inout_  PULONG BufferLength,
-                    _Out_    PULONG EntryLength = NULL)
-{
-    PFileNameEx FileNameData;
-    ULONG EntrySize;
-
-    // Set the file name data pointer
-    FileNameData = GetFileName(Key);
-    EntrySize = ULONG_ROUND_UP(sizeof(FILE_BOTH_DIR_INFORMATION) + GetWStrLength(FileNameData->NameLength));
-
-    if (*BufferLength < EntrySize)
-    {
-        // We will overrun the buffer if we continue
-        DPRINT1("Unable to add key to buffer: too small!\n");
-        return STATUS_BUFFER_OVERFLOW;
-    }
-
-    Buffer->FileIndex = 0; // Undefined for NTFS
-    Buffer->CreationTime.QuadPart = FileNameData->CreationTime;
-    Buffer->LastAccessTime.QuadPart = FileNameData->LastAccessTime;
-    Buffer->LastWriteTime.QuadPart = FileNameData->LastWriteTime;
-    Buffer->ChangeTime.QuadPart = FileNameData->ChangeTime;
-    Buffer->EndOfFile.QuadPart = FileNameData->DataSize;
-    Buffer->AllocationSize.QuadPart = FileNameData->AllocatedSize;
-    Buffer->FileAttributes = FileNameData->Flags;
-    Buffer->FileNameLength = GetWStrLength(FileNameData->NameLength);
-    Buffer->EaSize = FileNameData->Extended.EAInfo.PackedEASize;
-    RtlCopyMemory(Buffer->FileName,
-                  FileNameData->Name,
-                  GetWStrLength(FileNameData->NameLength));
-
-    // Mark file as folder if it is a directory
-    if (FileNameData->Flags & FN_DIRECTORY)
-        Buffer->FileAttributes |= FILE_ATTRIBUTE_DIRECTORY;
-
-    // Let's get the short name
-    RtlZeroMemory(Buffer->ShortName, MAX_SHORTNAME_LENGTH * sizeof(WCHAR));
-
-    if (ShortNameKey)
-    {
-        FileNameData = GetFileName(ShortNameKey);
-        Buffer->ShortNameLength = GetWStrLength(FileNameData->NameLength);
-        RtlCopyMemory(Buffer->ShortName,
-                      FileNameData->Name,
-                      GetWStrLength(FileNameData->NameLength));
-
-    }
-
-    /* Set the entry size.
-     * Note: Entries in the buffer must be aligned to 8-byte boundaries
-     * See: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fscc/270df317-9ba5-4ccb-ba00-8d22be139bc5
-     */
-    *BufferLength -= EntrySize;
-
-    // Set next entry offset
-    if (IsLastEntry)
-        Buffer->NextEntryOffset = 0;
-    else
-        Buffer->NextEntryOffset = EntrySize;
-
-    if (EntryLength)
-        *EntryLength = EntrySize;
-
-    return STATUS_SUCCESS;
-}
 
 BOOLEAN
-FileRecord::Directory::IsEligibleForFileDir(
+FileRecord::Directory::IsEligibleForEnumeration(
     PBTreeKey Key,
     PUNICODE_STRING FileNameFilter)
 {
@@ -109,19 +35,12 @@ FileRecord::Directory::IsEligibleForFileDir(
 }
 
 NTSTATUS
-FileRecord::Directory::GetFileBothDirInfo(
-    _In_ BOOLEAN ReturnSingleEntry,
-    _In_ BOOLEAN RestartScan,
-    _In_opt_ PUNICODE_STRING FileNameFilter,
-    _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
-    _Inout_ PULONG BufferLength)
+FileRecord::Directory::FindNextFile(
+    _In_ BOOL RestartScan,
+    _Inout_opt_ PUNICODE_STRING FileNameFilter,
+    _Outptr_ PFileNameEx* Name,
+    _Outptr_result_maybenull_ PFileNameEx* ShortName)
 {
-    NTSTATUS Status;
-    ULONG EntrySize = 0, TotalBufferLength;
-    PFILE_BOTH_DIR_INFORMATION PreviousBuffer = NULL;
-
-    // HACK: find a different way to mark short names
-    // TODO: Move this function into driver instead of in library
     // Only enumeration needs short-name aliases marked.
     if (!ShortNamesMarked)
     {
@@ -129,105 +48,60 @@ FileRecord::Directory::GetFileBothDirInfo(
         {
             if (!Key->IsLastEntry() && !(Key->Flags & DIR_KEY_8DOT3))
             {
-                PBTreeKey ShortName = GetShortNameKey(Key, FALSE);
-                if (ShortName)
-                    ShortName->Flags |= DIR_KEY_8DOT3;
+                PBTreeKey ShortNameKey = GetShortNameKey(Key, FALSE);
+                if (ShortNameKey)
+                    ShortNameKey->Flags |= DIR_KEY_8DOT3;
             }
         }
         ShortNamesMarked = TRUE;
     }
 
-    if (!CurrentKey ||
-        CurrentKey->IsEndOfNode())
+    if (RestartScan)
+        CurrentKey = RootNode.FirstKey;
+    else if (!RetryOnNextFilePending)
+        CurrentKey = CurrentKey ? CurrentKey->NextInTree() : RootNode.FirstKey;
+    RetryOnNextFilePending = FALSE;
+
+    while (CurrentKey && !IsEligibleForEnumeration(CurrentKey, FileNameFilter))
+        CurrentKey = CurrentKey->NextInTree();
+
+    if (!CurrentKey)
     {
-        // We reached the end of the directory listing.
+        /* We reached the end. Return STATUS_NO_MORE_FILES
+         * until RestartScan is set.
+         */
+        RetryOnNextFilePending = TRUE;
         return STATUS_NO_MORE_FILES;
     }
 
-    // Restart scan if requested.
-    if (RestartScan)
-        CurrentKey = RootNode.FirstKey;
+    PBTreeKey ShortNameKey = GetShortNameKey(CurrentKey);
+    *Name = GetFileName(CurrentKey);
+    *ShortName = ShortNameKey ? GetFileName(ShortNameKey) : nullptr;
+    return STATUS_SUCCESS;
+}
 
-    TotalBufferLength = *BufferLength;
-
-    while (CurrentKey)
-    {
-        if (IsEligibleForFileDir(CurrentKey,
-                                 FileNameFilter))
-        {
-            // Add key to buffer
-            Status = AddKeyToBothDirInfo(CurrentKey,
-                                         GetShortNameKey(CurrentKey),
-                                         FALSE,
-                                         Buffer,
-                                         BufferLength,
-                                         &EntrySize);
-
-            if (Status == STATUS_BUFFER_OVERFLOW)
-            {
-                /* Writing this key will lead to a buffer overflow.
-                 * Terminate the last entry and return STATUS_SUCCESS.
-                 */
-                Status = STATUS_SUCCESS;
-                goto done;
-            }
-
-            if (!NT_SUCCESS(Status))
-            {
-                // Some other error.
-                DPRINT1("Failed to add key to buffer!\n");
-                __debugbreak();
-                goto done;
-            }
-
-            if (ReturnSingleEntry)
-            {
-                Buffer->NextEntryOffset = 0;
-                CurrentKey = CurrentKey->NextInTree();
-                break;
-            }
-
-            // Adjust buffer
-            PreviousBuffer = Buffer;
-            Buffer = (PFILE_BOTH_DIR_INFORMATION)((ULONG_PTR)Buffer + EntrySize);
-        }
-
-        CurrentKey = CurrentKey->NextInTree();
-
-        if (!CurrentKey)
-        {
-            // TODO: Is there a better way?
-            if (TotalBufferLength == *BufferLength)
-            {
-                /* We've traversed the entire directory and the
-                 * buffer is empty. There are no files to return.
-                 */
-                return STATUS_NO_MORE_FILES;
-            }
-
-            goto done;
-        }
-    }
-
-done:
-    // Go back to previous entry and terminate it.
-    if (PreviousBuffer)
-        PreviousBuffer->NextEntryOffset = 0;
-
-    return Status;
+VOID
+FileRecord::Directory::RetryOnNextFile()
+{
+    RetryOnNextFilePending = TRUE;
 }
 
 NTSTATUS
-FileRecord::GetFileBothDirInfo(
-    _In_ BOOLEAN ReturnSingleEntry,
-    _In_ BOOLEAN RestartScan,
-    _In_opt_ PUNICODE_STRING FileNameFilter,
-    _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
-    _Inout_ PULONG BufferLength)
+FileRecord::FindNextFile(
+    _In_ BOOL RestartScan,
+    _Inout_opt_ PUNICODE_STRING FileNameFilter,
+    _Outptr_ PFileNameEx* Name,
+    _Outptr_result_maybenull_ PFileNameEx* ShortName)
 {
     if (!DirectoryIndex)
         return STATUS_NOT_A_DIRECTORY;
 
-    return DirectoryIndex->GetFileBothDirInfo(ReturnSingleEntry, RestartScan,
-                                              FileNameFilter, Buffer, BufferLength);
+    return DirectoryIndex->FindNextFile(RestartScan, FileNameFilter, Name, ShortName);
+}
+
+VOID
+FileRecord::RetryOnNextFile()
+{
+    if (DirectoryIndex)
+        DirectoryIndex->RetryOnNextFile();
 }

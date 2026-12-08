@@ -177,7 +177,6 @@ FileRecord::Directory::LoadDirectory(
     PBTreeKey OldFirstKey = RootNode.FirstKey;
     RootNode.FirstKey = NewRoot.FirstKey;
     NewRoot.FirstKey = OldFirstKey;
-    CurrentKey = RootNode.FirstKey;
 
     return Status;
 }

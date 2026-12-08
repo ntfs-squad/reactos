@@ -128,31 +128,6 @@ static inline void PrintIndexRootEx(PIndexRootEx IndexRootData)
     DbgPrint("Clusters per Index Record: %ld\n", IndexRootData->ClusPerIndexRec);
 }
 
-static inline void PrintFileBothDirEntry(PFILE_BOTH_DIR_INFORMATION Data)
-{
-    DbgPrint("Short Name:        \"%S\"\n", Data->ShortName);
-    DbgPrint("Short Name Length: %ld\n", Data->ShortNameLength);
-    DbgPrint("File Name:         \"%S\"\n", Data->FileName);
-    DbgPrint("File Name Length:  %ld\n", Data->FileNameLength);
-}
-
-static inline void PrintFileBothDirInfo(PFILE_BOTH_DIR_INFORMATION Info, UINT Depth)
-{
-    PFILE_BOTH_DIR_INFORMATION CurrentStruct = Info;
-
-    for (UINT i = 0; i < Depth; i++)
-    {
-        if (CurrentStruct)
-        {
-            PrintFileBothDirEntry(CurrentStruct);
-            if (CurrentStruct->NextEntryOffset)
-                CurrentStruct = (PFILE_BOTH_DIR_INFORMATION)((char*)CurrentStruct + CurrentStruct->NextEntryOffset);
-            else
-                CurrentStruct = NULL;
-        }
-    }
-}
-
 static inline void PrintFileCreateOptions(UINT8 Disposition, ULONG CreateOptions)
 {
 #define PrintFlag(Item, Flag, FlagName) if(Item & Flag) DbgPrint("    %s\n", FlagName)

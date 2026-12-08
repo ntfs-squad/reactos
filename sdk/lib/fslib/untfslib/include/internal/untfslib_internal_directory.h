@@ -17,12 +17,13 @@ public:
 
     // ./get.cpp
     NTSTATUS
-    GetFileBothDirInfo(
-        _In_ BOOLEAN ReturnSingleEntry,
-        _In_ BOOLEAN RestartScan,
-        _In_opt_ PUNICODE_STRING FileNameFilter,
-        _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
-        _Inout_ PULONG BufferLength);
+    FindNextFile(
+        _In_ BOOL RestartScan,
+        _Inout_opt_ PUNICODE_STRING FileNameFilter,
+        _Outptr_ PFileNameEx* Name,
+        _Outptr_result_maybenull_ PFileNameEx* ShortName);
+    VOID
+    RetryOnNextFile();
 
     // ./editdir.cpp
     NTSTATUS
@@ -36,6 +37,7 @@ private:
     PVolume DiskVolume;
     BTreeNode RootNode;
     PBTreeKey CurrentKey = NULL;
+    BOOL RetryOnNextFilePending = FALSE;
     // TODO: Consider removing
     BOOL ShortNamesMarked = FALSE;
 
@@ -79,7 +81,7 @@ private:
 
     // ./get.cpp
     BOOLEAN
-    IsEligibleForFileDir(
+    IsEligibleForEnumeration(
         PBTreeKey Key,
         PUNICODE_STRING FileNameFilter);
 

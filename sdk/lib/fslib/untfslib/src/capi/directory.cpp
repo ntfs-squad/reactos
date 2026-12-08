@@ -12,19 +12,24 @@ extern "C" {
 #endif
 
 NTSTATUS
-NtfsFileRecordGetFileBothDirInfo(
-    _In_    PNtfsFileRecord File,
-    _In_    BOOLEAN ReturnSingleEntry,
-    _In_    BOOLEAN RestartScan,
-    _In_opt_ PUNICODE_STRING FileNameFilter,
-    _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
-    _Inout_ PULONG BufferLength)
+NtfsFileRecordFindNextFile(
+    _In_ PNtfsFileRecord File,
+    _In_ BOOL RestartScan,
+    _Inout_opt_ PUNICODE_STRING FileNameFilter,
+    _Outptr_ PFileNameEx* Name,
+    _Outptr_result_maybenull_ PFileNameEx* ShortName)
 {
-    return reinterpret_cast<PFileRecord>(File)->GetFileBothDirInfo(ReturnSingleEntry,
-                                                                   RestartScan,
-                                                                   FileNameFilter,
-                                                                   Buffer,
-                                                                   BufferLength);
+    return reinterpret_cast<PFileRecord>(File)->FindNextFile(RestartScan,
+                                                             FileNameFilter,
+                                                             Name,
+                                                             ShortName);
+}
+
+VOID
+NtfsFileRecordRetryOnNextFile(
+    _In_ PNtfsFileRecord File)
+{
+    reinterpret_cast<PFileRecord>(File)->RetryOnNextFile();
 }
 
 #ifdef __cplusplus

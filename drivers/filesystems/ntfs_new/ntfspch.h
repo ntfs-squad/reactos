@@ -27,17 +27,6 @@
 #include "include/ctxblks.h"
 #include "include/reg.h"
 
-/* HACK: This is only temporary as I refactor this out of the public API. */
-EXTERN_C
-NTSTATUS
-NtfsFileRecordGetFileBothDirInfo(
-    _In_    PNtfsFileRecord File,
-    _In_    BOOLEAN ReturnSingleEntry,
-    _In_    BOOLEAN RestartScan,
-    _In_opt_ PUNICODE_STRING FileNameFilter,
-    _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
-    _Inout_ PULONG BufferLength);
-
 #define GetUserBuffer(Irp) Irp->MdlAddress ?\
 MmGetSystemAddressForMdlSafe(Irp->MdlAddress, ((Irp->Flags & IRP_PAGING_IO) ? HighPagePriority : NormalPagePriority)) :\
 Irp->UserBuffer

@@ -6,7 +6,6 @@
 
 /* Private macros */
 #define ROUND_UP(N, S) ((((N) + (S) - 1) / (S)) * (S))
-#define ULONG_ROUND_UP(x) ROUND_UP((x), (sizeof(ULONG)))
 
 #define BytesPerCluster(Volume) (Volume->BytesPerSector * Volume->SectorsPerCluster)
 #define FileRef(Key) ((Key)->Entry->Data.Directory.IndexedFile)
@@ -47,7 +46,6 @@
 
 #define DIR_KEY_8DOT3 1
 
-#define GetWStrLength(x) ((x) * sizeof(WCHAR))
 #define MAX_SHORTNAME_LENGTH 12
 #define GetSubnodeVCN(Entry) (PULONGLONG)((ULONG_PTR)Entry + Entry->EntryLength - 8)
 

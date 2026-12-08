@@ -19,12 +19,13 @@ public:
         _Inout_ PUNICODE_STRING FileName,
         _Out_ PULONGLONG FileRecordNumber);
     NTSTATUS
-    GetFileBothDirInfo(
-        _In_ BOOLEAN ReturnSingleEntry,
-        _In_ BOOLEAN RestartScan,
-        _In_opt_ PUNICODE_STRING FileNameFilter,
-        _Inout_ PFILE_BOTH_DIR_INFORMATION Buffer,
-        _Inout_ PULONG BufferLength);
+    FindNextFile(
+        _In_ BOOL RestartScan,
+        _Inout_opt_ PUNICODE_STRING FileNameFilter,
+        _Outptr_ PFileNameEx* Name,
+        _Outptr_result_maybenull_ PFileNameEx* ShortName);
+    VOID
+    RetryOnNextFile();
 
     // ./find.cpp
     PAttribute
