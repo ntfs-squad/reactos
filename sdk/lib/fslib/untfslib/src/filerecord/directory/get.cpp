@@ -8,32 +8,6 @@
 
 #include "untfslib_internal.h"
 
-BOOLEAN
-FileRecord::Directory::IsEligibleForEnumeration(
-    PBTreeKey Key,
-    PUNICODE_STRING FileNameFilter)
-{
-    // Is this a dummy key?
-    if (Key->IsLastEntry())
-        return FALSE;
-
-    // Does this match the file name filter?
-    if (FileNameFilter
-        && !DoesFileNameMatch(FileNameFilter, Key))
-        return FALSE;
-
-    // Is this a duplicated short name?
-    if (Key->Flags & DIR_KEY_8DOT3)
-        return FALSE;
-
-    // Is this a super hidden metadata file (MFT file records 0-26)?
-    if (GetFRNFromFileRef(FileRef(Key)) <= 26
-        && !DiskVolume->Configuration.ShowHiddenMetadataFiles)
-        return FALSE;
-
-    return TRUE;
-}
-
 NTSTATUS
 FileRecord::Directory::FindNextFile(
     _In_ BOOL RestartScan,
@@ -41,7 +15,12 @@ FileRecord::Directory::FindNextFile(
     _Outptr_ PFileNameEx* Name,
     _Outptr_result_maybenull_ PFileNameEx* ShortName)
 {
-    // Only enumeration needs short-name aliases marked.
+#define IsEligibleForEnumeration(_FileNameFilter, _Key)        \
+    (!(_Key->Flags & DIR_KEY_8DOT3)                            \
+    && ((GetFRNFromFileRef(FileRef(_Key)) > 26)                \
+        || DiskVolume->Configuration.ShowHiddenMetadataFiles)  \
+    && DoesFileNameMatch(_FileNameFilter, _Key))
+
     if (!ShortNamesMarked)
     {
         for (PBTreeKey Key = RootNode.FirstKey; Key; Key = Key->NextInTree())
@@ -62,7 +41,7 @@ FileRecord::Directory::FindNextFile(
         CurrentKey = CurrentKey ? CurrentKey->NextInTree() : RootNode.FirstKey;
     RetryOnNextFilePending = FALSE;
 
-    while (CurrentKey && !IsEligibleForEnumeration(CurrentKey, FileNameFilter))
+    while (CurrentKey && !IsEligibleForEnumeration(FileNameFilter, CurrentKey))
         CurrentKey = CurrentKey->NextInTree();
 
     if (!CurrentKey)
@@ -78,6 +57,7 @@ FileRecord::Directory::FindNextFile(
     *Name = GetFileName(CurrentKey);
     *ShortName = ShortNameKey ? GetFileName(ShortNameKey) : nullptr;
     return STATUS_SUCCESS;
+#undef IsEligibleForEnumeration
 }
 
 VOID

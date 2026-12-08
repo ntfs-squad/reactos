@@ -191,8 +191,12 @@ FileRecord::Directory::DoesFileNameMatch(
     PFileNameEx FileNameData;
 
     // Optimization: last key is a dummy key and won't match with any file.
-    if (Key->IsLastEntry())
+    if (!Key || Key->IsLastEntry())
         return FALSE;
+
+    // Optimization: a null name filter matches with everything.
+    if (!NameFilter)
+        return TRUE;
 
     FileNameData = GetFileName(Key);
     RtlInitEmptyUnicodeString(&FileNameString,

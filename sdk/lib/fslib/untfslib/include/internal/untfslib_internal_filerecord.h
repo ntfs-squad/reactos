@@ -171,12 +171,6 @@ private:
         PUNICODE_STRING FileName,
         PBTreeKey Key);
 
-    // ./get.cpp
-    BOOLEAN
-    IsEligibleForEnumeration(
-        PBTreeKey Key,
-        PUNICODE_STRING FileNameFilter);
-
     // ./util.cpp
     BOOLEAN
     IsLegalShortNameCharacterW(
