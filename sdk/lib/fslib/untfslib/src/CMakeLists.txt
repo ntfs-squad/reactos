@@ -2,13 +2,13 @@ target_sources(untfslib PRIVATE
     capi/directory.cpp
     capi/filerecord.cpp
     capi/volume.cpp
-    directory/directory.cpp
-    directory/editdir.cpp
-    directory/find.cpp
-    directory/get.cpp
-    directory/util.cpp
     filerecord/attributes/addattr.cpp
     filerecord/attributes/findattr.cpp
+    filerecord/directory/directory.cpp
+    filerecord/directory/editdir.cpp
+    filerecord/directory/find.cpp
+    filerecord/directory/get.cpp
+    filerecord/directory/util.cpp
     filerecord/read/copy.cpp
     filerecord/write/filedata.cpp
     filerecord/filerecord.cpp

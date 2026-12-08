@@ -67,3 +67,34 @@ FileRecord::Fixup(
     return FixupWorker(FileRecordSize,
                        &(Header->Header), Action, "FILE");
 }
+
+NTSTATUS
+FileRecord::FindFile(
+    _Inout_ PUNICODE_STRING FileName,
+    _Out_ PULONGLONG FileRecordNumber)
+{
+    if (!DirectoryIndex)
+        return STATUS_NOT_A_DIRECTORY;
+
+    return DirectoryIndex->FindFile(FileName, FileRecordNumber);
+}
+
+NTSTATUS
+FileRecord::FindNextFile(
+    _In_ BOOL RestartScan,
+    _Inout_opt_ PUNICODE_STRING FileNameFilter,
+    _Outptr_ PFileNameEx* Name,
+    _Outptr_result_maybenull_ PFileNameEx* ShortName)
+{
+    if (!DirectoryIndex)
+        return STATUS_NOT_A_DIRECTORY;
+
+    return DirectoryIndex->FindNextFile(RestartScan, FileNameFilter, Name, ShortName);
+}
+
+VOID
+FileRecord::RetryOnNextFile()
+{
+    if (DirectoryIndex)
+        DirectoryIndex->RetryOnNextFile();
+}

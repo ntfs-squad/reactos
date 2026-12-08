@@ -85,23 +85,3 @@ FileRecord::Directory::RetryOnNextFile()
 {
     RetryOnNextFilePending = TRUE;
 }
-
-NTSTATUS
-FileRecord::FindNextFile(
-    _In_ BOOL RestartScan,
-    _Inout_opt_ PUNICODE_STRING FileNameFilter,
-    _Outptr_ PFileNameEx* Name,
-    _Outptr_result_maybenull_ PFileNameEx* ShortName)
-{
-    if (!DirectoryIndex)
-        return STATUS_NOT_A_DIRECTORY;
-
-    return DirectoryIndex->FindNextFile(RestartScan, FileNameFilter, Name, ShortName);
-}
-
-VOID
-FileRecord::RetryOnNextFile()
-{
-    if (DirectoryIndex)
-        DirectoryIndex->RetryOnNextFile();
-}

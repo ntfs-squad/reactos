@@ -117,7 +117,6 @@ NtfsWriteVolume(
 // =========================
 #include "untfslib_internal_volume.h"
 #include "untfslib_internal_fixup.h"
-#include "untfslib_internal_filerecord.h"
 #include "untfslib_internal_btree.h"
-#include "untfslib_internal_directory.h"
+#include "untfslib_internal_filerecord.h"
 #include "untfslib_internal_debug.h"

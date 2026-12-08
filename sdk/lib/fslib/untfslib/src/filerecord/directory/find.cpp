@@ -50,14 +50,3 @@ FileRecord::Directory::FindFile(
     *FileRecordNumber = GetFRNFromFileRef(FileRef(FoundKey));
     return STATUS_SUCCESS;
 }
-
-NTSTATUS
-FileRecord::FindFile(
-    _Inout_ PUNICODE_STRING FileName,
-    _Out_ PULONGLONG FileRecordNumber)
-{
-    if (!DirectoryIndex)
-        return STATUS_NOT_A_DIRECTORY;
-
-    return DirectoryIndex->FindFile(FileName, FileRecordNumber);
-}
