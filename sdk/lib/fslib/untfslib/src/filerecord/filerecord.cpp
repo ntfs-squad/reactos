@@ -11,12 +11,7 @@
 FileRecord::FileRecord(
     _In_ PVolume DiskVolume)
 {
-    // Save Volume pointer.
     this->DiskVolume = DiskVolume;
-
-    // Initialize data buffer and header pointer.
-    Data = new(NtfsPagedPool, TAG_FILE_RECORD) UCHAR[DiskVolume->GetFileRecordSize()];
-    Header = (PFileRecordHeader)Data;
 }
 
 FileRecord::~FileRecord()
@@ -28,6 +23,20 @@ FileRecord::~FileRecord()
 
 NTSTATUS
 FileRecord::Initialize()
+{
+    if (Data)
+        return STATUS_SUCCESS;
+
+    Data = new(NtfsPagedPool, TAG_FILE_RECORD) UCHAR[DiskVolume->GetFileRecordSize()];
+    if (!Data)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+    Header = (PFileRecordHeader)Data;
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS
+FileRecord::Verify()
 {
     NTSTATUS Status = Fixup(Apply);
     if (!NT_SUCCESS(Status))

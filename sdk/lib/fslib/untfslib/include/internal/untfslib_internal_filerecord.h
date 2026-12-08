@@ -2,7 +2,7 @@
 class FileRecord : public IFixupProtected
 {
 public:
-    PFileRecordHeader Header;
+    PFileRecordHeader Header = nullptr;
     PUCHAR Data = NULL;
 
     // ./filerecord.cpp
@@ -10,6 +10,8 @@ public:
     ~FileRecord();
     NTSTATUS
     Initialize();
+    NTSTATUS
+    Verify();
     NTSTATUS
     Fixup(
         _In_ FixupAction Action);

@@ -26,6 +26,10 @@ Volume::MasterFileTable::GetFileRecord(
     if (!*File)
         return STATUS_INSUFFICIENT_RESOURCES;
 
+    Status = (*File)->Initialize();
+    if (!NT_SUCCESS(Status))
+        goto Done;
+
     if (FileRecordNumber == _MFT)
     {
         // The $MFT file is calculated from the MFT LCN.
@@ -34,7 +38,7 @@ Volume::MasterFileTable::GetFileRecord(
                                         (*File)->Data);
         if (!NT_SUCCESS(Status))
             goto Done;
-        goto FileInit;
+        goto VerifyFile;
     }
     else if (FileRecordNumber == _MFTMirr)
     {
@@ -44,7 +48,7 @@ Volume::MasterFileTable::GetFileRecord(
                                         (*File)->Data);
         if (!NT_SUCCESS(Status))
             goto Done;
-        goto FileInit;
+        goto VerifyFile;
     }
 
     /* All other files are found by querying the MFT file or if that fails
@@ -76,8 +80,8 @@ Volume::MasterFileTable::GetFileRecord(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-FileInit:
-    Status = (*File)->Initialize();
+VerifyFile:
+    Status = (*File)->Verify();
 
 Done:
     if (!NT_SUCCESS(Status))
