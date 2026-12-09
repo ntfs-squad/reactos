@@ -62,8 +62,7 @@ GetFileStandardInformation(_In_ PFileContextBlock FileCB,
 
     File = FileCB->FileRec;
 
-    // Information from $DATA
-    DataAttribute = NtfsFileRecordGetAttribute(File,TypeData, NULL);
+    DataAttribute = NtfsFileRecordGetAttribute(File, FileCB->RequestedType, FileCB->RequestedStream);
 
     if (DataAttribute)
     {
@@ -151,8 +150,7 @@ GetFileNetworkOpenInformation(_In_ PFileContextBlock FileCB,
 
     File = FileCB->FileRec;
 
-    // Information from $DATA
-    DataAttribute = NtfsFileRecordGetAttribute(File, TypeData, NULL);
+    DataAttribute = NtfsFileRecordGetAttribute(File, FileCB->RequestedType, FileCB->RequestedStream);
 
     if (DataAttribute)
     {
