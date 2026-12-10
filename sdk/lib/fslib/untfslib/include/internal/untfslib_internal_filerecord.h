@@ -22,7 +22,7 @@ public:
         _Out_ PULONGLONG FileRecordNumber);
     NTSTATUS
     FindNextFile(
-        _In_ BOOL RestartScan,
+        _In_ BOOLEAN RestartScan,
         _Inout_opt_ PUNICODE_STRING FileNameFilter,
         _Outptr_ PFileNameEx* Name,
         _Outptr_result_maybenull_ PFileNameEx* ShortName);
@@ -111,7 +111,7 @@ public:
     // ./get.cpp
     NTSTATUS
     FindNextFile(
-        _In_ BOOL RestartScan,
+        _In_ BOOLEAN RestartScan,
         _Inout_opt_ PUNICODE_STRING FileNameFilter,
         _Outptr_ PFileNameEx* Name,
         _Outptr_result_maybenull_ PFileNameEx* ShortName);
@@ -130,9 +130,9 @@ private:
     PVolume DiskVolume;
     BTreeNode RootNode;
     PBTreeKey CurrentKey = NULL;
-    BOOL RetryOnNextFilePending = FALSE;
+    BOOLEAN RetryOnNextFilePending = FALSE;
     // TODO: Consider removing
-    BOOL ShortNamesMarked = FALSE;
+    BOOLEAN ShortNamesMarked = FALSE;
 
     // ./directory.cpp
     NTSTATUS

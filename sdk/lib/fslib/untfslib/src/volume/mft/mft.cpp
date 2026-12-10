@@ -39,7 +39,7 @@ Volume::MasterFileTable::~MasterFileTable()
 
 NTSTATUS
 Volume::MasterFileTable::InitializeMft(
-    _In_ BOOL AttemptedMftRecovery)
+    _In_ BOOLEAN AttemptedMftRecovery)
 {
     NTSTATUS Status;
 

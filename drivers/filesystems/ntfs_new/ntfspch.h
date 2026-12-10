@@ -11,11 +11,6 @@
 
 #include <ntifs.h>
 #include <ntddscsi.h>
-#include <scsi.h>
-#include <ntddcdrm.h>
-#include <ntdddisk.h>
-#include <ntddstor.h>
-#include <ntintsafe.h>
 #include <pseh/pseh2.h>
 #include <ntstrsafe.h>
 #include <debug.h>

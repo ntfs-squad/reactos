@@ -18,7 +18,7 @@ public:
     NtfsDevice Device;
 
     ~Volume();
-    UINT
+    ULONG
     GetFileRecordSize() const;
     NTSTATUS
     GetFileRecord(
@@ -183,7 +183,7 @@ private:
 class Volume::MasterFileTable
 {
 public:
-    UINT FileRecordSize;
+    ULONG FileRecordSize;
     UINT64 MFTLCN;
     UINT64 MFTMirrLCN;
     UINT64 MFTZoneEndLCN;
@@ -196,7 +196,7 @@ public:
     ~MasterFileTable();
     NTSTATUS
     InitializeMft(
-        _In_ BOOL AttemptedMftRecovery = FALSE);
+        _In_ BOOLEAN AttemptedMftRecovery = FALSE);
     NTSTATUS
     WriteFileRecordToMFT(
         _In_ PFileRecord File);
@@ -204,7 +204,7 @@ public:
     GetFileRecord(
         _In_ ULONGLONG FileRecordNumber,
         _Out_ PFileRecord* File,
-        _In_ BOOL MftMirrorPass = FALSE);
+        _In_ BOOLEAN MftMirrorPass = FALSE);
     NTSTATUS
     GetFileRecordFromQuery(
         _In_ PWCHAR Query,

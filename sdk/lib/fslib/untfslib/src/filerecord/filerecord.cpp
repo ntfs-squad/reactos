@@ -69,7 +69,7 @@ NTSTATUS
 FileRecord::Fixup(
     _In_ FixupAction Action)
 {
-    const UINT FileRecordSize = DiskVolume->GetFileRecordSize();
+    const ULONG FileRecordSize = DiskVolume->GetFileRecordSize();
     if (Header->AllocatedSize != FileRecordSize)
         return STATUS_FILE_CORRUPT_ERROR;
 
@@ -90,7 +90,7 @@ FileRecord::FindFile(
 
 NTSTATUS
 FileRecord::FindNextFile(
-    _In_ BOOL RestartScan,
+    _In_ BOOLEAN RestartScan,
     _Inout_opt_ PUNICODE_STRING FileNameFilter,
     _Outptr_ PFileNameEx* Name,
     _Outptr_result_maybenull_ PFileNameEx* ShortName)

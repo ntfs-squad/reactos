@@ -179,7 +179,7 @@ static inline void PrintFileCreateOptions(UINT8 Disposition, ULONG CreateOptions
 #undef PrintFlag
 }
 
-static void PrintBTreeNode(PBTreeNode Node, UINT Depth);
+static void PrintBTreeNode(PBTreeNode Node, ULONG Depth);
 
 static void PrintBTreeKey(PBTreeKey Key, ULONG Depth)
 {
@@ -207,7 +207,7 @@ static void PrintBTreeKey(PBTreeKey Key, ULONG Depth)
         PrintBTreeNode(Key->ChildNode, (Depth + 1));
 }
 
-static void PrintBTreeNode(PBTreeNode Node, UINT Depth)
+static void PrintBTreeNode(PBTreeNode Node, ULONG Depth)
 {
     PBTreeKey CurrentKey = Node->FirstKey;
     while(CurrentKey)

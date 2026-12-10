@@ -3,14 +3,6 @@
 #include <ntdef.h>
 #endif
 
-// Hack: we shouldn't be defining UINT, BOOL.
-#ifndef UINT
-typedef unsigned int UINT;
-#endif
-#ifndef BOOL
-typedef int BOOL;
-#endif
-
 #define ASSERT_FIELD_OFFSET_AND_LENGTH(_Struct, _Field, _Offset, _Length) \
     C_ASSERT(offsetof(_Struct, _Field) == _Offset);                       \
     C_ASSERT(sizeof(((_Struct *)0)->_Field) == _Length)
@@ -177,10 +169,10 @@ typedef struct _NtfsMasterFileTableInfo
 
 typedef struct _NtfsConfiguration
 {
-    BOOL IsReadOnly;
-    INT  MftZoneReservation;
-    BOOL ShowHiddenMetadataFiles;
-    BOOL UseLegacyMftZoneScaling;
+    INT     MftZoneReservation;
+    BOOLEAN IsReadOnly;
+    BOOLEAN ShowHiddenMetadataFiles;
+    BOOLEAN UseLegacyMftZoneScaling;
 } NtfsConfiguration, *PNtfsConfiguration;
 
 typedef struct _NtfsVersion
@@ -222,7 +214,7 @@ NtfsFileRecordGetData(
 NTSTATUS
 NtfsFileRecordFindNextFile(
     _In_ PNtfsFileRecord File,
-    _In_ BOOL RestartScan,
+    _In_ BOOLEAN RestartScan,
     _Inout_opt_ PUNICODE_STRING FileNameFilter,
     _Outptr_ PFileNameEx* Name,
     _Outptr_result_maybenull_ PFileNameEx* ShortName);

@@ -12,7 +12,7 @@ NTSTATUS
 Volume::MasterFileTable::GetFileRecord(
     _In_ ULONGLONG FileRecordNumber,
     _Out_ PFileRecord* File,
-    _In_ BOOL MftMirrorPass)
+    _In_ BOOLEAN MftMirrorPass)
 {
     NTSTATUS Status;
     ULONGLONG BytesRemaining;

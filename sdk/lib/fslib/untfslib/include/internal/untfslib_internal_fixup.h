@@ -26,7 +26,7 @@ protected:
 
         if (TypeId)
         {
-            BOOL Result = RtlEqualMemory(Record->TypeID, TypeId, sizeof(Record->TypeID));
+            BOOLEAN Result = RtlEqualMemory(Record->TypeID, TypeId, sizeof(Record->TypeID));
             if (!Result)
                 return STATUS_FILE_CORRUPT_ERROR;
         }

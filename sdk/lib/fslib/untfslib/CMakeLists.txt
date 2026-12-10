@@ -4,7 +4,6 @@ add_dependencies(untfslib psdk)
 
 target_include_directories(untfslib
     PUBLIC include/public
-    PRIVATE include/internal
-)
+    PRIVATE include/internal)
 
 add_subdirectory(env)

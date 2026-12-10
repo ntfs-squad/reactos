@@ -113,7 +113,7 @@ FileRecord::Directory::LoadNodeEntries(
             return STATUS_FILE_CORRUPT_ERROR;
 
         const IndexEntry* Entry = reinterpret_cast<const IndexEntry*>(Bytes + Offset);
-        const BOOL HasChild = (Entry->Flags & INDEX_ENTRY_NODE) != 0;
+        const BOOLEAN HasChild = (Entry->Flags & INDEX_ENTRY_NODE) != 0;
         const ULONG Overhead = EntryHeaderSize + (HasChild ? sizeof(ULONGLONG) : 0);
         if (Entry->EntryLength < Overhead ||
             Entry->EntryLength > Remaining ||

@@ -11,7 +11,7 @@
 EXTERN_C
 NTSTATUS
 NtfsFormatPartition(
-    _In_ BOOL QuickFormat
+    _In_ BOOLEAN QuickFormat
 )
 {
     // Callback for progress indicator?

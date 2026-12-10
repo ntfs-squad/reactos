@@ -11,12 +11,8 @@
 typedef struct _NTFS_INFORMATION
 {
     ULONGLONG VolumeSize;
-    ULONG SectorsPerCluster;
     ULONGLONG TotalClusters;
-    LARGE_INTEGER FreeClusters;
-    ULONG BytesPerSector;
-    ULONG BytesPerCluster;
-    LONG  ClustersPerMftRecord;
+    ULONGLONG FreeClusters;
     ULONGLONG MftSize;
     ULONGLONG MftStartCluster;
     ULONGLONG MftZoneStartCluster;
@@ -32,6 +28,10 @@ typedef struct _NTFS_INFORMATION
     ULONGLONG _BootSize;
     ULONGLONG _BadClusSize;
     ULONGLONG _UpCaseSize;
+    ULONG SectorsPerCluster;
+    ULONG BytesPerSector;
+    ULONG BytesPerCluster;
+    LONG  ClustersPerMftRecord;
 } NTFS_INFORMATION, *PNTFS_INFORMATION;
 
 void PrintBanner()
@@ -113,8 +113,8 @@ void PrintNtfsInformation(PNTFS_INFORMATION NtfsInformation)
     PrintRow("Volume size", FormatSize(NtfsInformation->VolumeSize));
     PrintRow("Total sectors", FormatNumber(NtfsInformation->SectorsPerCluster * NtfsInformation->TotalClusters));
     PrintRow("Total clusters", FormatNumber(NtfsInformation->TotalClusters));
-    PrintRow("Free clusters", FormatNumber(NtfsInformation->FreeClusters.QuadPart));
-    PrintRow("Free space", FormatSizeWithPercentVolume(NtfsInformation->FreeClusters.QuadPart
+    PrintRow("Free clusters", FormatNumber(NtfsInformation->FreeClusters));
+    PrintRow("Free space", FormatSizeWithPercentVolume(NtfsInformation->FreeClusters
                                                        * NtfsInformation->BytesPerCluster,
                                                        NtfsInformation->VolumeSize));
 
@@ -257,11 +257,11 @@ int wmain(int argc, wchar_t* argv[])
     NTFS_INFORMATION NtfsInformation;
     HANDLE VolumeHandle;
     NtfsDevice Device;
-    const BOOL NoBanner = (argc > 1) && (_wcsicmp(argv[1], L"-nobanner") == 0);
     PNtfsVolume VolumeObject;
     NtfsMasterFileTableInfo MftInfo;
     BootSector PartitionBootSector;
     NtfsConfiguration NtfsConfiguration;
+    const BOOLEAN NoBanner = (argc > 1) && (_wcsicmp(argv[1], L"-nobanner") == 0);
 
     if (!NoBanner)
         PrintBanner();
@@ -318,12 +318,14 @@ int wmain(int argc, wchar_t* argv[])
         PrintLastError("Error obtaining MFT information");
         return 1;
     }
-    Status = NtfsVolumeGetFreeClusters(VolumeObject, &NtfsInformation.FreeClusters);
+    LARGE_INTEGER FreeClustersInt;
+    Status = NtfsVolumeGetFreeClusters(VolumeObject, &FreeClustersInt);
     if (!NT_SUCCESS(Status))
     {
         PrintLastError("Error obtaining free cluster count");
         return 1;
     }
+    NtfsInformation.FreeClusters = FreeClustersInt.QuadPart;
 
     NtfsInformation.VolumeSize = PartitionBootSector.SectorsInVolume * Device.BytesPerSector;
     NtfsInformation.SectorsPerCluster = PartitionBootSector.SectorsPerCluster;

@@ -41,7 +41,7 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     PFILE_OBJECT FileObject = IrpSp->FileObject;
     const ULONG CreateOptions = IrpSp->Parameters.Create.Options;
     const UINT8 Disposition = GetDisposition(CreateOptions);
-    const BOOL IsVolume = FileObject->FileName.Length == 0 && FileObject->RelatedFileObject == NULL;
+    const BOOLEAN IsVolume = FileObject->FileName.Length == 0 && FileObject->RelatedFileObject == NULL;
 
     if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
     {
@@ -78,8 +78,8 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
 #if 0
     // TODO: Check file access rights for user requests or SL_FORCE_ACCESS_CHECK.
-    BOOL PerformAccessChecks = (Irp->RequestorMode == UserMode) ||
-                               (IrpSp->Flags & SL_FORCE_ACCESS_CHECK);
+    BOOLEAN PerformAccessChecks = (Irp->RequestorMode == UserMode) ||
+                                  (IrpSp->Flags & SL_FORCE_ACCESS_CHECK);
 #endif
     Status = NtfsVolumeGetFileRecordFromQuery(DiskVolume,
                                               FileObject->FileName.Buffer,

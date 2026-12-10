@@ -215,8 +215,8 @@ GetFileBothDirectoryInformation(_In_    PFILE_OBJECT FileObject,
     NTSTATUS Status;
     PFileContextBlock FileCB = (PFileContextBlock)FileObject->FsContext;
     PFILE_BOTH_DIR_INFORMATION PreviousEntry = NULL;
-    BOOL ReturnSingleEntry = !!(IrpFlags & SL_RETURN_SINGLE_ENTRY);
-    BOOL RestartScan = !!(IrpFlags & SL_RESTART_SCAN);
+    BOOLEAN ReturnSingleEntry = !!(IrpFlags & SL_RETURN_SINGLE_ENTRY);
+    BOOLEAN RestartScan = !!(IrpFlags & SL_RESTART_SCAN);
 
     if (!FileCB || !FileCB->FileRec)
         return STATUS_INVALID_PARAMETER;

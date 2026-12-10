@@ -14,7 +14,7 @@ extern "C" {
 NTSTATUS
 NtfsFileRecordFindNextFile(
     _In_ PNtfsFileRecord File,
-    _In_ BOOL RestartScan,
+    _In_ BOOLEAN RestartScan,
     _Inout_opt_ PUNICODE_STRING FileNameFilter,
     _Outptr_ PFileNameEx* Name,
     _Outptr_result_maybenull_ PFileNameEx* ShortName)

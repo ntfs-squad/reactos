@@ -250,7 +250,7 @@ Volume::GetAttributeFromFileRecordNumber(
     return Mft->GetAttributeFromFileRecordNumber(Type, Name, FileRecordNumber, TargetFile, TargetAttribute);
 }
 
-UINT
+ULONG
 Volume::GetFileRecordSize() const
 {
     return Mft->FileRecordSize;
