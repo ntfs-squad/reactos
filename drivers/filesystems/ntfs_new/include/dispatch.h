@@ -206,10 +206,6 @@ NtfsFastIoReleaseFileForNtCreateSection(
     _In_ PFILE_OBJECT FileObject);
 
 // io/fsctrl
-_Requires_lock_held_(_Global_critical_region_)
-NTSTATUS
-NtfsCommonFileSystemControl(_In_ PIRP Irp);
-
 _Function_class_(IRP_MJ_FILE_SYSTEM_CONTROL)
 _Function_class_(DRIVER_DISPATCH)
 NTSTATUS

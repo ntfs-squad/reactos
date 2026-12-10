@@ -36,7 +36,9 @@ static inline void PrintAttrDefTable(PFileRecord AttrDef)
     PUCHAR Buffer;
     PAttribute DataAttr;
 
-    DataAttr = AttrDef->GetAttribute(TypeData, NULL);
+    NTSTATUS Status = AttrDef->GetAttribute(TypeData, NULL, &DataAttr);
+    if (!NT_SUCCESS(Status))
+        return;
     ULONGLONG AttrDefDataSize = DataAttr->NonResident.DataSize;
     Buffer = new(NtfsNonPagedPool) UCHAR[DataAttr->NonResident.DataSize];
     AttrDef->CopyData(DataAttr,
@@ -133,27 +135,27 @@ static inline void PrintFileCreateOptions(UINT8 Disposition, ULONG CreateOptions
 #define PrintFlag(Item, Flag, FlagName) if(Item & Flag) DbgPrint("    %s\n", FlagName)
     switch (Disposition)
     {
-        case FILE_SUPERSEDE:
-            DbgPrint("Disposition: FILE_SUPERSEDE\n");
-            break;
-        case FILE_CREATE:
-            DbgPrint("Disposition: FILE_CREATE\n");
-            break;
-        case FILE_OPEN:
-            DbgPrint("Disposition: FILE_OPEN\n");
-            break;
-        case FILE_OPEN_IF:
-            DbgPrint("Disposition: FILE_OPEN_IF\n");
-            break;
-        case FILE_OVERWRITE:
-            DbgPrint("Disposition: FILE_OVERWRITE\n");
-            break;
-        case FILE_OVERWRITE_IF:
-            DbgPrint("Disposition: FILE_OVERWRITE_IF\n");
-            break;
-        default:
-            DbgPrint("Disposition: UNKNOWN\n");
-            break;
+    case FILE_SUPERSEDE:
+        DbgPrint("Disposition: FILE_SUPERSEDE\n");
+        break;
+    case FILE_CREATE:
+        DbgPrint("Disposition: FILE_CREATE\n");
+        break;
+    case FILE_OPEN:
+        DbgPrint("Disposition: FILE_OPEN\n");
+        break;
+    case FILE_OPEN_IF:
+        DbgPrint("Disposition: FILE_OPEN_IF\n");
+        break;
+    case FILE_OVERWRITE:
+        DbgPrint("Disposition: FILE_OVERWRITE\n");
+        break;
+    case FILE_OVERWRITE_IF:
+        DbgPrint("Disposition: FILE_OVERWRITE_IF\n");
+        break;
+    default:
+        DbgPrint("Disposition: UNKNOWN\n");
+        break;
     }
 
     DbgPrint("Create Options Flags:\n");

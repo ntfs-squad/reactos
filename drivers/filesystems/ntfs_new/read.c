@@ -158,10 +158,10 @@ NtfsFsdRead(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
     // Ensure the file has a valid resident StandardInformation attribute
     PStandardInformationEx StdInfo;
-    Status = NtfsFileRecordGetAttributeData(FileCB->FileRec,
-                                            TypeStandardInformation,
-                                            NULL,
-                                            (PUCHAR*)&StdInfo);
+    Status = NtfsFileRecordGetResidentAttributeData(FileCB->FileRec,
+                                                    TypeStandardInformation,
+                                                    NULL,
+                                                    (PUCHAR*)&StdInfo);
     if (!NT_SUCCESS(Status))
         goto Done;
 

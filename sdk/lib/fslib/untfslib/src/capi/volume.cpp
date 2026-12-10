@@ -10,6 +10,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+VOID
+NtfsVolumeDestroy(
+    _In_opt_ PNtfsVolume DiskVolume)
+{
+    delete reinterpret_cast<PVolume>(DiskVolume);
+}
+
 ULONG
 NtfsVolumeGetBytesPerSector(
     _In_ PNtfsVolume DiskVolume)

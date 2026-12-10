@@ -10,130 +10,175 @@
 
 
 /* Find Attribute Functions */
-PAttribute
+NTSTATUS
 FileRecord::GetAttribute(_In_     AttributeType Type,
-                         _In_opt_ PCWSTR Name)
+                         _In_opt_ PCWSTR Name,
+                         _Outptr_result_maybenull_ PAttribute* TargetAttribute)
 {
-    ULONG DataPtr;
-    PAttribute TestAttr;
-    UINT NameLength = 0;
+#define NTFS_ATTRIBUTE_ALIGNMENT 8
+    *TargetAttribute = nullptr;
 
-    // Validate header before using it
     if (!Header || !Data)
-        return NULL;
+        return STATUS_FILE_CORRUPT_ERROR;
 
-    // Basic sanity: ensure pointers exist; detailed signature checks happen at load time
-
-    if (Name)
-        NameLength = wcslen(Name) * sizeof(WCHAR);
-
-    // Progress data pointer to attribute section.
-    DataPtr = Header->AttributeOffset;
-
-    // Ensure AttributeOffset is inside the record bounds
-    if (Header->AttributeOffset < sizeof(FileRecordHeader) ||
-        Header->AttributeOffset >= Header->ActualSize ||
-        Header->ActualSize > Header->AllocatedSize)
+    ULONG DataPtr = Header->AttributeOffset;
+    if (DataPtr < sizeof(FileRecordHeader) || (DataPtr & 7) != 0 ||
+        DataPtr > Header->ActualSize || Header->ActualSize > Header->AllocatedSize ||
+        Header->AllocatedSize != DiskVolume->GetFileRecordSize())
     {
-        return NULL;
+        return STATUS_FILE_CORRUPT_ERROR;
     }
 
-    while (DataPtr + 0x10 /* minimum fixed header */ <= Header->ActualSize)
+    const SIZE_T NameLength = Name ? wcslen(Name) * sizeof(WCHAR) : 0;
+    PAttribute TestAttr;
+    ULONG MinDataOffset;
+    for (;;)
     {
-        // Test current attribute
-        TestAttr = (PAttribute)(&Data[DataPtr]);
+        ULONG Remaining = Header->ActualSize - DataPtr;
+        if (Remaining < sizeof(TestAttr->AttributeType))
+            return STATUS_FILE_CORRUPT_ERROR;
 
-        // Guard against corrupted attributes and end marker
+        TestAttr = reinterpret_cast<PAttribute>(&Data[DataPtr]);
         if (TestAttr->AttributeType == TypeAttributeEndMarker)
-            return NULL;
+            return STATUS_NOT_FOUND;
 
-        // Validate attribute length (resident: >= 0x18, nonresident: >= 0x40)
-        const ULONG minHeader = TestAttr->IsNonResident ? ATTR_NONRESIDENT_HEADER_SIZE : ATTR_RESIDENT_HEADER_SIZE;
-        if (TestAttr->Length < minHeader ||
-            (TestAttr->Length & 7) != 0 ||
-            DataPtr + TestAttr->Length > Header->ActualSize)
+        if (Remaining < FIELD_OFFSET(Attribute, Resident) || TestAttr->IsNonResident > 1)
+            return STATUS_FILE_CORRUPT_ERROR;
+
+        MinDataOffset = TestAttr->IsNonResident ? ATTR_NONRESIDENT_HEADER_SIZE : ATTR_RESIDENT_HEADER_SIZE;
+        if (TestAttr->Length < MinDataOffset
+            || (TestAttr->Length % NTFS_ATTRIBUTE_ALIGNMENT) != 0
+            || TestAttr->Length > Remaining)
         {
-            return NULL;
+            return STATUS_FILE_CORRUPT_ERROR;
         }
 
-        if (TestAttr->AttributeType == Type)
-        {
-            // If no name is specified, return the first attribute with the target type.
-            if (!Name)
-            {
-                return (PAttribute)&Data[DataPtr];
-            }
-
-            // Validate name fields before comparing
-            if (TestAttr->NameLength &&
-                TestAttr->NameOffset >= minHeader &&
-                TestAttr->NameOffset + (TestAttr->NameLength * sizeof(WCHAR)) <= TestAttr->Length)
-            {
-                if ((TestAttr->NameLength) * sizeof(WCHAR) == NameLength &&
-                    RtlCompareMemory(GetNamePointer(TestAttr),
-                                     Name,
-                                     NameLength) == NameLength)
-                {
-                    // We found the attribute!
-                    return (PAttribute)&Data[DataPtr];
-                }
-            }
-
-            // This one isn't it. Try again.
-        }
-
-        else if (!TestAttr->Length ||
-                 TestAttr->AttributeType > (ULONG)Type)
-        {
-            /* Attributes are stored in ascending order according to its attribute type.
-             * If we passed the attribute type, it's not going to show up. Fail early.
-             *
-             * TODO: Search $ATTRIBUTE_LIST (0x20) if we can't find it.
-             */
-            return NULL;
-        }
+        /* Attributes are sorted by type. Search $ATTRIBUTE_LIST here when supported. */
+        if (TestAttr->AttributeType > (ULONG)Type)
+            return STATUS_NOT_FOUND;
 
         DataPtr += TestAttr->Length;
+        if (TestAttr->AttributeType != Type)
+            continue;
+
+        ULONG AttrNameLength = TestAttr->NameLength * sizeof(WCHAR);
+        if (AttrNameLength)
+        {
+            ULONG NameOffset = TestAttr->NameOffset;
+            if (NameOffset < MinDataOffset
+                || NameOffset > TestAttr->Length
+                || AttrNameLength > TestAttr->Length - NameOffset)
+            {
+                return STATUS_FILE_CORRUPT_ERROR;
+            }
+            MinDataOffset = NameOffset + AttrNameLength;
+        }
+
+        if (!Name
+            || (AttrNameLength && AttrNameLength == NameLength
+                && RtlCompareMemory(GetNamePointer(TestAttr), Name, NameLength) == NameLength))
+        {
+            break;
+        }
     }
 
-    // We went through the whole record and didn't find it.
-    return NULL;
+    /* *** Validation *** */
+    if (TestAttr->IsNonResident)
+    {
+        const ULONG RunsOffset = TestAttr->NonResident.DataRunsOffset;
+        if (RunsOffset < MinDataOffset
+            || RunsOffset >= TestAttr->Length
+            || (TestAttr->NonResident.FirstVCN == 0
+                && TestAttr->NonResident.InitalizedDataSize > TestAttr->NonResident.DataSize))
+        {
+            return STATUS_FILE_CORRUPT_ERROR;
+        }
+    }
+    else
+    {
+        const ULONG DataOffset = TestAttr->Resident.DataOffset;
+        if (DataOffset < MinDataOffset
+            || DataOffset > TestAttr->Length
+            || TestAttr->Resident.DataLength > TestAttr->Length - DataOffset)
+        {
+            return STATUS_FILE_CORRUPT_ERROR;
+        }
+    }
+
+    switch (Type)
+    {
+    case TypeStandardInformation:
+    {
+        /* The fields starting at OwnerId were added in NTFS 3.0. */
+        if (TestAttr->IsNonResident
+            || TestAttr->Resident.DataLength < FIELD_OFFSET(StandardInformationEx, OwnerId))
+            return STATUS_FILE_CORRUPT_ERROR;
+        break;
+    }
+    case TypeFileName:
+    {
+        const ULONG FileNameOffset = FIELD_OFFSET(FileNameEx, Name);
+        if (TestAttr->IsNonResident
+            || TestAttr->Resident.DataLength < FileNameOffset)
+            return STATUS_FILE_CORRUPT_ERROR;
+
+        const FileNameEx* FileName = reinterpret_cast<const FileNameEx*>(GetResidentDataPointer(TestAttr));
+        if (FileName->NameLength * sizeof(WCHAR) > TestAttr->Resident.DataLength - FileNameOffset)
+            return STATUS_FILE_CORRUPT_ERROR;
+        break;
+    }
+    case TypeVolumeName:
+    {
+        if (TestAttr->IsNonResident
+            || TestAttr->Resident.DataLength % sizeof(WCHAR) != 0)
+            return STATUS_FILE_CORRUPT_ERROR;
+        break;
+    }
+    case TypeVolumeInformation:
+    {
+        /* The trailing reserved field is optional. */
+        if (TestAttr->IsNonResident
+            || TestAttr->Resident.DataLength < FIELD_OFFSET(VolumeInformationEx, Reserved2))
+            return STATUS_FILE_CORRUPT_ERROR;
+        break;
+    }
+    case TypeIndexRoot:
+    {
+        if (TestAttr->IsNonResident
+            || TestAttr->Resident.DataLength < sizeof(IndexRootEx))
+            return STATUS_FILE_CORRUPT_ERROR;
+        break;
+    }
+    case TypeIndexAllocation:
+    {
+        if (!TestAttr->IsNonResident)
+            return STATUS_FILE_CORRUPT_ERROR;
+        break;
+    }
+    default:
+        break;
+    }
+
+    *TargetAttribute = TestAttr;
+    return STATUS_SUCCESS;
+#undef NTFS_ATTRIBUTE_ALIGNMENT
 }
 
 NTSTATUS
-FileRecord::GetAttributeData(_In_     AttributeType Type,
-                             _In_opt_ PWSTR Name,
-                             _Out_    PUCHAR *Data)
+FileRecord::GetResidentAttributeData(_In_     AttributeType Type,
+                                     _In_opt_ PWSTR Name,
+                                     _Out_    PUCHAR *Data)
 {
     PAttribute Attr;
+    *Data = nullptr;
+    NTSTATUS Status = GetAttribute(Type, Name, &Attr);
+    if (!NT_SUCCESS(Status))
+        return Status;
 
-    Attr = GetAttribute(Type, Name);
-
-    if (!Attr)
-    {
-        // TODO: Some attributes should always be present.
-        // If they're not, we should return STATUS_FILE_CORRUPT_ERROR.
-        return STATUS_NOT_FOUND;
-    }
-
-    // These types are always resident. If they're not, this file is corrupt.
-    // TODO: Add more types to this list.
-    if (Attr->IsNonResident
-        && Type == TypeStandardInformation)
-    {
-        return STATUS_FILE_CORRUPT_ERROR;
-    }
-
-    // Test for invalid resident data window for $STANDARD_INFORMATION.
-    if (Type == TypeStandardInformation
-        && (Attr->Resident.DataOffset < ATTR_RESIDENT_HEADER_SIZE ||
-            (Attr->Resident.DataOffset + Attr->Resident.DataLength) > Attr->Length))
-    {
-        return STATUS_FILE_CORRUPT_ERROR;
-    }
+    if (Attr->IsNonResident)
+        return STATUS_INVALID_PARAMETER;
 
     *Data = reinterpret_cast<PUCHAR>(GetResidentDataPointer(Attr));
-
     return STATUS_SUCCESS;
 }
 
@@ -247,5 +292,9 @@ PDataRun
 FileRecord::FindNonResidentData(_In_     AttributeType Type,
                                 _In_opt_ PWSTR Name)
 {
-    return FindNonResidentData(GetAttribute(Type, Name));
+    PAttribute Attr;
+    NTSTATUS Status = GetAttribute(Type, Name, &Attr);
+    if (!NT_SUCCESS(Status))
+        return NULL;
+    return FindNonResidentData(Attr);
 }

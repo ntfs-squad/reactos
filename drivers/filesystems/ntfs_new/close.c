@@ -31,7 +31,7 @@ NtfsDestroyFileContextBlock(_In_ PIRP Irp)
 
     FileCB = FileObject->FsContext;
     if (!FileCB)
-        return STATUS_INVALID_PARAMETER;
+        return STATUS_SUCCESS;
 
     if (FileObject->SectionObjectPointer == &FileCB->SectionObjectPointers)
     {

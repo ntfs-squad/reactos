@@ -17,24 +17,40 @@ NtfsGetVolumeInformation(PDEVICE_OBJECT DeviceObject,
                          PFILE_FS_VOLUME_INFORMATION Buffer,
                          PULONG Length)
 {
-    size_t VolumeInfoSize = sizeof(FILE_FS_VOLUME_INFORMATION);
+    NTSTATUS Status;
+    const ULONG VolumeInfoSize = FIELD_OFFSET(FILE_FS_VOLUME_INFORMATION, VolumeLabel);
 
-    if (*Length < VolumeInfoSize + DeviceObject->Vpb->VolumeLabelLength)
-        return STATUS_BUFFER_TOO_SMALL;
+    if (*Length < sizeof(FILE_FS_VOLUME_INFORMATION))
+        return STATUS_INFO_LENGTH_MISMATCH;
 
+    ULONG LabelLength = DeviceObject->Vpb->VolumeLabelLength;
+    ULONG BytesToCopy = min(LabelLength, *Length - VolumeInfoSize);
+    PVolumeContextBlock VolCB = DeviceObject->DeviceExtension;
+    RtlZeroMemory(Buffer, VolumeInfoSize);
+    PNtfsFileRecord VolumeFile;
+
+    Status = NtfsVolumeGetFileRecord(VolCB->DiskVolume, _Volume, &VolumeFile);
+    if (!NT_SUCCESS(Status))
+        goto Done;
+
+    PStandardInformationEx StdInfo;
+    Status = NtfsFileRecordGetResidentAttributeData(VolumeFile,
+                                                    TypeStandardInformation,
+                                                    NULL,
+                                                    (PUCHAR*)&StdInfo);
+    if (NT_SUCCESS(Status))
+        Buffer->VolumeCreationTime.QuadPart = StdInfo->CreationTime;
+
+    NtfsFileRecordDestroy(VolumeFile);
+Done:
     Buffer->VolumeSerialNumber = DeviceObject->Vpb->SerialNumber;
-    Buffer->VolumeLabelLength = DeviceObject->Vpb->VolumeLabelLength;
+    Buffer->VolumeLabelLength = LabelLength;
     RtlCopyMemory(Buffer->VolumeLabel,
                   DeviceObject->Vpb->VolumeLabel,
-                  DeviceObject->Vpb->VolumeLabelLength);
-
-    // TODO: Fix this
-    Buffer->VolumeCreationTime.QuadPart = 0;
-    Buffer->SupportsObjects = FALSE;
-
-    // TODO: Investigate. Should we be returning the bytes written instead?
-    *Length -= VolumeInfoSize + DeviceObject->Vpb->VolumeLabelLength;
-
+                  BytesToCopy);
+    *Length -= VolumeInfoSize + BytesToCopy;
+    if (BytesToCopy < LabelLength)
+        return STATUS_BUFFER_OVERFLOW;
     return STATUS_SUCCESS;
 }
 
@@ -64,7 +80,7 @@ NtfsGetSizeInfo(PDEVICE_OBJECT DeviceObject,
 
 static
 NTSTATUS
-NtfsGetAttributeInfo(PNtfsVolume DiskVolume,
+NtfsGetAttributeInfo(PDEVICE_OBJECT VolumeDeviceObject,
                      PFILE_FS_ATTRIBUTE_INFORMATION Buffer,
                      PULONG Length)
 {
@@ -74,6 +90,8 @@ NtfsGetAttributeInfo(PNtfsVolume DiskVolume,
     if (!gShowVersionInfo)
         goto Fallback;
 
+    PVolumeContextBlock VolCB = VolumeDeviceObject->DeviceExtension;
+    PNtfsVolume DiskVolume = VolCB->DiskVolume;
     UNICODE_STRING NTFSVer;
     NtfsVersion Version;
     NtfsVolumeGetVersion(DiskVolume, &Version);
@@ -162,9 +180,10 @@ NtfsSetVolumeLabel(_In_ PDEVICE_OBJECT DeviceObject,
                    _In_ PFILE_FS_LABEL_INFORMATION NewLabel,
                    _In_ PULONG Length)
 {
+#if 0
+    // This is wrong.
     NTSTATUS Status;
     PNtfsVolume DiskVolume;
-
     DiskVolume = ((PVolumeContextBlock)(DeviceObject->DeviceExtension))->DiskVolume;
 
     if (!DiskVolume || !NewLabel)
@@ -173,7 +192,6 @@ NtfsSetVolumeLabel(_In_ PDEVICE_OBJECT DeviceObject,
     Status = NtfsVolumeSetVolumeLabel(DiskVolume,
                                       NewLabel->VolumeLabel,
                                       NewLabel->VolumeLabelLength);
-
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -182,6 +200,12 @@ NtfsSetVolumeLabel(_In_ PDEVICE_OBJECT DeviceObject,
                                       DeviceObject->Vpb->VolumeLabel,
                                       &DeviceObject->Vpb->VolumeLabelLength);
     return Status;
+#endif
+    UNREFERENCED_PARAMETER(DeviceObject);
+    UNREFERENCED_PARAMETER(NewLabel);
+    UNREFERENCED_PARAMETER(Length);
+
+    return STATUS_NOT_IMPLEMENTED;
 }
 
 /* GLOBALS *****************************************************************/
@@ -203,59 +227,49 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * Returns file system information.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-query-volume-information
      */
-    PIO_STACK_LOCATION IoStack;
-    FS_INFORMATION_CLASS FSInfoRequest;
-    PVolumeContextBlock VolCB;
     NTSTATUS Status;
-    PVOID SystemBuffer;
-    ULONG BufferLength;
-
-    IoStack = IoGetCurrentIrpStackLocation(Irp);
-    FSInfoRequest = IoStack->Parameters.QueryVolume.FsInformationClass;
-    VolCB = (PVolumeContextBlock)VolumeDeviceObject->DeviceExtension;
-    SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
-    BufferLength = IoStack->Parameters.QueryFile.Length;
+    ULONG Information = 0;
+    PIO_STACK_LOCATION IoStack = IoGetCurrentIrpStackLocation(Irp);
+    FS_INFORMATION_CLASS FSInfoRequest = IoStack->Parameters.QueryVolume.FsInformationClass;
+    PVOID SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
+    ULONG BufferLength = IoStack->Parameters.QueryVolume.Length;
 
     switch (FSInfoRequest)
     {
-        case FileFsVolumeInformation:
-            Status = NtfsGetVolumeInformation(VolumeDeviceObject,
-                                              (PFILE_FS_VOLUME_INFORMATION)SystemBuffer,
-                                              &BufferLength);
-            break;
-        case FileFsSizeInformation:
-            Status = NtfsGetSizeInfo(VolumeDeviceObject,
-                                     (PFILE_FS_SIZE_INFORMATION)SystemBuffer,
-                                     &BufferLength);
-            break;
-        case FileFsAttributeInformation:
-            Status = NtfsGetAttributeInfo(VolCB->DiskVolume,
-                                          (PFILE_FS_ATTRIBUTE_INFORMATION)SystemBuffer,
+    case FileFsVolumeInformation:
+        Status = NtfsGetVolumeInformation(VolumeDeviceObject,
+                                          (PFILE_FS_VOLUME_INFORMATION)SystemBuffer,
                                           &BufferLength);
-            break;
-        case FileFsControlInformation:
-        case FileFsDeviceInformation:
-        case FileFsDriverPathInformation:
-        case FileFsFullSizeInformation:
-            DPRINT1("FileFsFullSizeInformation() request not implemented!\n");
-            Status = STATUS_NOT_IMPLEMENTED;
-            break;
-        case FileFsObjectIdInformation:
-        /* Used in Windows 7+
-         * case FileFsSectorSizeInformation:
-         */
-        default:
-            DPRINT1("Unhandled File System Information Request %d!\n", FSInfoRequest);
-            Status = STATUS_NOT_IMPLEMENTED;
-            break;
+        break;
+    case FileFsSizeInformation:
+        Status = NtfsGetSizeInfo(VolumeDeviceObject,
+                                 (PFILE_FS_SIZE_INFORMATION)SystemBuffer,
+                                 &BufferLength);
+        break;
+    case FileFsAttributeInformation:
+        Status = NtfsGetAttributeInfo(VolumeDeviceObject,
+                                      (PFILE_FS_ATTRIBUTE_INFORMATION)SystemBuffer,
+                                      &BufferLength);
+        break;
+    case FileFsControlInformation:
+    case FileFsDeviceInformation:
+    case FileFsDriverPathInformation:
+    case FileFsFullSizeInformation:
+    case FileFsObjectIdInformation:
+    // case FileFsSectorSizeInformation:  // Windows 7+
+    default:
+        DPRINT1("Unhandled File System Information Request %d!\n", FSInfoRequest);
+        Status = STATUS_NOT_IMPLEMENTED;
+        break;
     }
-
-    if (NT_SUCCESS(Status))
-        Irp->IoStatus.Information =
-            IoStack->Parameters.QueryFile.Length - BufferLength;
-    else
-        Irp->IoStatus.Information = 0;
-
+    if (!NT_SUCCESS(Status) && Status != STATUS_BUFFER_OVERFLOW)
+        goto Done;
+    
+    Information = IoStack->Parameters.QueryVolume.Length - BufferLength;
+Done:
+    Irp->IoStatus.Status = Status;
+    Irp->IoStatus.Information = Information;
+    IoCompleteRequest(Irp, IO_NO_INCREMENT);
     return Status;
 }
 
@@ -272,33 +286,34 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      */
 
     NTSTATUS Status;
+    ULONG Information = 0;
     PIO_STACK_LOCATION IoStack = IoGetCurrentIrpStackLocation(Irp);
     FS_INFORMATION_CLASS FSInfoRequest = IoStack->Parameters.QueryVolume.FsInformationClass;
     PVOID SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
     ULONG BufferLength = IoStack->Parameters.QueryFile.Length;
-    // PVolumeContextBlock VolCB = (PVolumeContextBlock)VolumeDeviceObject->DeviceExtension;
 
     switch (FSInfoRequest)
     {
-        case FileFsLabelInformation:
-            Status = NtfsSetVolumeLabel(VolumeDeviceObject,
-                                        (PFILE_FS_LABEL_INFORMATION)SystemBuffer,
-                                        &BufferLength);
-            break;
-        case FileFsControlInformation:
-        case FileFsObjectIdInformation:
-        default:
-            DPRINT1("Unhandled File System Set Information Request %d!\n", FSInfoRequest);
-            Status = STATUS_NOT_IMPLEMENTED;
-            break;
+    case FileFsLabelInformation:
+        Status = NtfsSetVolumeLabel(VolumeDeviceObject,
+                                    (PFILE_FS_LABEL_INFORMATION)SystemBuffer,
+                                    &BufferLength);
+        break;
+    case FileFsControlInformation:
+    case FileFsObjectIdInformation:
+    default:
+        DPRINT1("Unhandled File System Set Information Request %d!\n", FSInfoRequest);
+        Status = STATUS_NOT_IMPLEMENTED;
+        break;
     }
+    if (!NT_SUCCESS(Status))
+        goto Done;
 
-    if (NT_SUCCESS(Status))
-        Irp->IoStatus.Information =
-            IoStack->Parameters.QueryFile.Length - BufferLength;
-    else
-        Irp->IoStatus.Information = 0;
-
+    Information = IoStack->Parameters.QueryFile.Length - BufferLength;
+Done:
+    Irp->IoStatus.Status = Status;
+    Irp->IoStatus.Information = Information;
+    IoCompleteRequest(Irp, IO_NO_INCREMENT);
     return Status;
 }
 
@@ -341,9 +356,6 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
     if (!NT_SUCCESS(Status) && Status != STATUS_LOG_BLOCK_VERSION)
         return Status;
 
-    // Currently used for debugging output.
-    // DiskVolume->RunSanityChecks();
-
     // Create file system device object.
     Status = IoCreateDevice(NtfsDriverObject,
                             sizeof(VolumeContextBlock),
@@ -352,11 +364,11 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
                             0,
                             FALSE,
                             &FSDeviceObject);
-
     if (!NT_SUCCESS(Status))
-        __debugbreak();
-
-    // Do not set DO_BUFFERED_IO and DO_DIRECT_IO as a FS; leave to I/O manager/CC
+    {
+        NtfsVolumeDestroy(DiskVolume);
+        return Status;
+    }
 
     // Set up FastIo dispatch table for this volume
     FSDeviceObject->DriverObject->FastIoDispatch = &FastIoDispatch;
@@ -364,21 +376,42 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
     // Initialize Volume Context Block VolCB.
     VolCB = (PVolumeContextBlock)FSDeviceObject->DeviceExtension;
     RtlZeroMemory(VolCB, sizeof(VolumeContextBlock));
-    FSDeviceObject->Vpb = TargetDeviceObject->Vpb;
 
     VolCB->DiskVolume = DiskVolume;
     VolCB->StorageDevice = TargetDeviceObject;
-    VolCB->StorageDevice->Vpb->DeviceObject = FSDeviceObject;
-    VolCB->StorageDevice->Vpb->RealDevice = VolCB->StorageDevice;
-    VolCB->StorageDevice->Vpb->Flags |= VPB_MOUNTED;
     FSDeviceObject->StackSize = VolCB->StorageDevice->StackSize + 1;
 
-    // Tell IO manager we are done initializing.
-    FSDeviceObject->Flags &= ~DO_DEVICE_INITIALIZING;
-
     // Create file stream object.
-    VolCB->StreamFileObject = IoCreateStreamFileObject(NULL,
-                                                       VolCB->StorageDevice);
+    KIRQL OldIrql;
+    IoAcquireVpbSpinLock(&OldIrql);
+    PVPB MountVpb = TargetDeviceObject->Vpb;
+    PDEVICE_OBJECT PreviousDeviceObject = MountVpb->DeviceObject;
+    PDEVICE_OBJECT PreviousRealDevice = MountVpb->RealDevice;
+    FSDeviceObject->Vpb = MountVpb;
+    MountVpb->DeviceObject = FSDeviceObject;
+    MountVpb->RealDevice = TargetDeviceObject;
+    IoReleaseVpbSpinLock(OldIrql);
+    _SEH2_TRY
+    {
+        VolCB->StreamFileObject = IoCreateStreamFileObject(NULL, VolCB->StorageDevice);
+    }
+    _SEH2_EXCEPT(EXCEPTION_EXECUTE_HANDLER)
+    {
+        Status = _SEH2_GetExceptionCode();
+    }
+    _SEH2_END;
+    if (!NT_SUCCESS(Status))
+    {
+        IoAcquireVpbSpinLock(&OldIrql);
+        MountVpb->DeviceObject = PreviousDeviceObject;
+        MountVpb->RealDevice = PreviousRealDevice;
+        FSDeviceObject->Vpb = NULL;
+        IoReleaseVpbSpinLock(OldIrql);
+
+        IoDeleteDevice(FSDeviceObject);
+        NtfsVolumeDestroy(DiskVolume);
+        return Status;
+    }
 
     // Get serial number.
     FSDeviceObject->Vpb->SerialNumber = NtfsVolumeGetSerialNumber(DiskVolume);
@@ -388,8 +421,11 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
                                       FSDeviceObject->Vpb->VolumeLabel,
                                       &FSDeviceObject->Vpb->VolumeLabelLength);
 
-    // Mount volume.
+    /* Tell IO manager we are done initializing and mount volume.
+     * Do not set DO_BUFFERED_IO or DO_DIRECT_IO as FS; leave to I/O manager/CC
+     */
+    FSDeviceObject->Flags &= ~DO_DEVICE_INITIALIZING;
+    VolCB->StorageDevice->Vpb->Flags |= VPB_MOUNTED;
     FsRtlNotifyVolumeEvent(VolCB->StreamFileObject, FSRTL_VOLUME_MOUNT);
-
     return STATUS_SUCCESS;
 }

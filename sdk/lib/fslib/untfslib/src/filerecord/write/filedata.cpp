@@ -27,12 +27,12 @@ FileRecord::WriteFileData(
         return STATUS_SUCCESS;
 
     // Get the target attribute
-    TargetAttribute = GetAttribute(AttrType, StreamName);
-    if (!TargetAttribute)
+    Status = GetAttribute(AttrType, StreamName, &TargetAttribute);
+    if (!NT_SUCCESS(Status))
     {
         // TODO: We may need to create it in this case, let's see how this API grows up.
         DPRINT1("WriteFileData():GetAttribute() failed!\n");
-        return STATUS_NOT_FOUND;
+        return Status;
     }
 
     // Update the offset, if needed.

@@ -15,10 +15,10 @@ FileRecord::CopyData(_In_     AttributeType Type,
                      _Inout_  PULONGLONG Length,
                      _In_     ULONGLONG Offset)
 {
-    PAttribute Attr = GetAttribute(Type, Name);
-    if (!Attr)
-        return STATUS_NOT_FOUND;
-
+    PAttribute Attr;
+    NTSTATUS Status = GetAttribute(Type, Name, &Attr);
+    if (!NT_SUCCESS(Status))
+        return Status;
     return CopyData(Attr, Buffer, Length, Offset);
 }
 

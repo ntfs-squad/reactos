@@ -231,14 +231,15 @@ VOID
 NtfsFileRecordRetryOnNextFile(
     _In_ PNtfsFileRecord File);
 
-PAttribute
+NTSTATUS
 NtfsFileRecordGetAttribute(
     _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name);
+    _In_opt_ PWSTR Name,
+    _Outptr_result_maybenull_ PAttribute* TargetAttribute);
 
 NTSTATUS
-NtfsFileRecordGetAttributeData(
+NtfsFileRecordGetResidentAttributeData(
     _In_     PNtfsFileRecord Fr,
     _In_     AttributeType Type,
     _In_opt_ PWSTR Name,
@@ -307,6 +308,10 @@ NtfsProbePartition(
     _Out_opt_ PBootSector BootSectorOut);
 
 /* Volume functions */
+VOID
+NtfsVolumeDestroy(
+    _In_opt_ PNtfsVolume DiskVolume);
+
 ULONG
 NtfsVolumeGetBytesPerSector(
     _In_ PNtfsVolume DiskVolume);

@@ -34,23 +34,24 @@ NtfsFileRecordGetData(
     return reinterpret_cast<PFileRecord>(Fr)->Data;
 }
 
-PAttribute
+NTSTATUS
 NtfsFileRecordGetAttribute(
     _In_ PNtfsFileRecord Fr,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name)
+    _In_opt_ PWSTR Name,
+    _Outptr_result_maybenull_ PAttribute* TargetAttribute)
 {
-    return reinterpret_cast<PFileRecord>(Fr)->GetAttribute(Type, Name);
+    return reinterpret_cast<PFileRecord>(Fr)->GetAttribute(Type, Name, TargetAttribute);
 }
 
 NTSTATUS
-NtfsFileRecordGetAttributeData(
+NtfsFileRecordGetResidentAttributeData(
     _In_     PNtfsFileRecord Fr,
     _In_     AttributeType Type,
     _In_opt_ PWSTR Name,
     _Out_    PUCHAR *Data)
 {
-    return reinterpret_cast<PFileRecord>(Fr)->GetAttributeData(Type, Name, Data);
+    return reinterpret_cast<PFileRecord>(Fr)->GetResidentAttributeData(Type, Name, Data);
 }
 
 PDataRun

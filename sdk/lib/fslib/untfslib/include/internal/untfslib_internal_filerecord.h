@@ -30,12 +30,13 @@ public:
     RetryOnNextFile();
 
     // ./find.cpp
-    PAttribute
+    NTSTATUS
     GetAttribute(
         _In_ AttributeType Type,
-        _In_opt_ PCWSTR Name);
+        _In_opt_ PCWSTR Name,
+        _Outptr_result_maybenull_ PAttribute* TargetAttribute);
     NTSTATUS
-    GetAttributeData(
+    GetResidentAttributeData(
         _In_ AttributeType Type,
         _In_opt_ PWSTR Name,
         _Out_ PUCHAR *Data);

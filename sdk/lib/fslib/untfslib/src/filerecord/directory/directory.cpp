@@ -68,19 +68,20 @@ FileRecord::Directory::LoadRootNode(
     _In_ PFileRecord File,
     _Inout_ PBTreeNode Node)
 {
-    PAttribute Root = File->GetAttribute(TypeIndexRoot, NULL);
-    if (!Root ||
-        Root->IsNonResident ||
-        Root->Resident.DataOffset < ATTR_RESIDENT_HEADER_SIZE ||
-        Root->Resident.DataOffset > Root->Length ||
-        Root->Resident.DataLength > Root->Length - Root->Resident.DataOffset ||
-        Root->Resident.DataLength < sizeof(IndexRootEx))
-    {
-        return STATUS_FILE_CORRUPT_ERROR;
-    }
+    PAttribute Root;
+    NTSTATUS Status = File->GetAttribute(TypeIndexRoot, NULL, &Root);
+    if (Status == STATUS_NOT_FOUND)
+        Status = STATUS_FILE_CORRUPT_ERROR;
+    if (!NT_SUCCESS(Status))
+        return Status;
 
     PIndexRootEx IndexRoot = reinterpret_cast<PIndexRootEx>(GetResidentDataPointer(Root));
-    return LoadNodeEntries(File, File->GetAttribute(TypeIndexAllocation, L"$I30"),
+    PAttribute IndexAllocation;
+    Status = File->GetAttribute(TypeIndexAllocation, L"$I30", &IndexAllocation);
+    if (!NT_SUCCESS(Status) && Status != STATUS_NOT_FOUND)
+        return Status;
+
+    return LoadNodeEntries(File, IndexAllocation,
                            &IndexRoot->Header,
                            Root->Resident.DataLength - FIELD_OFFSET(IndexRootEx, Header),
                            Node, NULL);

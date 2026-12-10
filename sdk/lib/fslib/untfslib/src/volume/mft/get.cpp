@@ -114,9 +114,8 @@ Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
     if (!NT_SUCCESS(Status))
         return Status;
 
-    *TargetAttribute = (*TargetFile)->GetAttribute(Type, Name);
-
-    if (!*TargetAttribute)
+    Status = (*TargetFile)->GetAttribute(Type, Name, TargetAttribute);
+    if (!NT_SUCCESS(Status))
     {
         // Free current target file.
         delete *TargetFile;
@@ -124,22 +123,21 @@ Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
 
         // Try getting the attribute using the file record from $MFTMirr.
         if (!IsFileRecordInMFTMirr(FileRecordNumber))
-            return STATUS_NOT_FOUND;
+            return Status;
 
         Status = GetFileRecord(FileRecordNumber, TargetFile, TRUE);
         if (!NT_SUCCESS(Status))
             return Status;
 
-        *TargetAttribute = (*TargetFile)->GetAttribute(Type, Name);
-        if (!*TargetAttribute)
+        Status = (*TargetFile)->GetAttribute(Type, Name, TargetAttribute);
+        if (!NT_SUCCESS(Status))
         {
             // We still don't have the attribute.
             delete *TargetFile;
             *TargetFile = nullptr;
-            return STATUS_NOT_FOUND;
+            return Status;
         }
     }
-
     return Status;
 }
 

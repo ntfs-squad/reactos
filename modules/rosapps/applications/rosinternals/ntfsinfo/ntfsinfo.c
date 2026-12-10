@@ -203,7 +203,10 @@ ULONGLONG NtfsInfoGetFileSize(PNtfsVolume Volume, ULONG Frn)
     if (!NT_SUCCESS(Status))
         return 0;
 
-    Status = NtfsFileRecordGetAttributeData(FileRecord, TypeFileName, NULL, (PUCHAR*)(&FileNameAttrib));
+    Status = NtfsFileRecordGetResidentAttributeData(FileRecord,
+                                                    TypeFileName,
+                                                    NULL,
+                                                    (PUCHAR*)(&FileNameAttrib));
     if (!NT_SUCCESS(Status))
     {
         NtfsFileRecordDestroy(FileRecord);
