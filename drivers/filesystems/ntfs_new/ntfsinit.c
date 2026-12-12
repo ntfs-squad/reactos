@@ -12,11 +12,8 @@
 
 #ifdef ALLOC_PRAGMA
 #pragma alloc_text(INIT, DriverEntry)
-#pragma alloc_text(PAGE, NtfsUnload)
-#pragma alloc_text(PAGE, NtfsFsdCleanup)
 #pragma alloc_text(PAGE, NtfsFsdLockControl)
 #pragma alloc_text(PAGE, NtfsFsdDeviceControl)
-#pragma alloc_text(PAGE, NtfsFsdShutdown)
 #endif
 
 PDEVICE_OBJECT FileSystemDeviceObject;
@@ -117,8 +114,14 @@ NtfsFsdLockControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * Handles lock and unlock requests.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-lock-control
      */
-    DPRINT1("NtfsFsdLockControl: called\r\n");
-    return 0;
+    UNREFERENCED_PARAMETER(VolumeDeviceObject);
+
+    PAGED_CODE();
+    DPRINT1("NtfsFsdLockControl() called, which is a STUB!\n");
+    Irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
+    Irp->IoStatus.Information = 0;
+    IoCompleteRequest(Irp, IO_NO_INCREMENT);
+    return STATUS_INVALID_DEVICE_REQUEST;
 }
 
 _Function_class_(IRP_MJ_DEVICE_CONTROL)
@@ -153,68 +156,4 @@ NtfsFsdDeviceControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     // IrpContext->Flags &= ~IRPCONTEXT_COMPLETE;
 
     return IoCallDriver(VolumeCB->StorageDevice, Irp);
-}
-
-_Function_class_(IRP_MJ_SHUTDOWN)
-_Function_class_(DRIVER_DISPATCH)
-NTSTATUS
-NTAPI
-NtfsFsdShutdown (_In_ PDEVICE_OBJECT VolumeDeviceObject,
-                 _Inout_ PIRP Irp)
-{
-    /* Overview:
-     * Occurs when the system is being shutdown.
-     * Do any cleanup needed and return STATUS_SUCCESS.
-     * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-shutdown
-     */
-    DPRINT1("NtfsFsdShutdown: called!\n");
-    DPRINT1("No cleanup routine exists yet!\n");
-    UNREFERENCED_PARAMETER(VolumeDeviceObject);
-    UNREFERENCED_PARAMETER(Irp);
-    return STATUS_SUCCESS;
-}
-
-_Function_class_(DRIVER_UNLOAD)
-VOID
-NTAPI
-NtfsUnload(_In_ _Unreferenced_parameter_ PDRIVER_OBJECT DriverObject)
-{
-    UNREFERENCED_PARAMETER(DriverObject);
-
-    ObDereferenceObject(FileSystemDeviceObject);
-    FileSystemDeviceObject = NULL;
-}
-
-_Function_class_(IRP_MJ_CLEANUP)
-_Function_class_(DRIVER_DISPATCH)
-NTSTATUS
-NTAPI
-NtfsFsdCleanup(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-               _Inout_ PIRP Irp)
-{
-    /* Overview:
-     * If the device object is the control device, complete the IRP.
-     * Otherwise, perform any cleanup as needed.
-     * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-cleanup
-     */
-    if (VolumeDeviceObject == FileSystemDeviceObject)
-    {
-        // DeviceObject represents the file system instead of a logical volume.
-        DPRINT1("Cleaning up global NTFS!\n");
-        Irp->IoStatus.Status = STATUS_SUCCESS;
-        Irp->IoStatus.Information = 0;
-        IoCompleteRequest(Irp, IO_NO_INCREMENT);
-        return STATUS_SUCCESS;
-    }
-
-    // Do not free the FCB/stream structures here. Cleanup is called when the
-    // last handle is closed, but the file object may still be referenced by
-    // the cache/section. The actual deallocation is done on IRP_MJ_CLOSE.
-
-    // TODO: How do we determine when the volume needs to get cleaned up?
-
-    Irp->IoStatus.Status = STATUS_SUCCESS;
-    Irp->IoStatus.Information = 0;
-    IoCompleteRequest(Irp, IO_NO_INCREMENT);
-    return STATUS_SUCCESS;
 }
