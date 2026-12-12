@@ -71,11 +71,12 @@ NtfsFsdClose(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-close
      */
 
-    if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
+    if (VolumeDeviceObject == FileSystemDeviceObject)
     {
-        /* DeviceObject represents FileSystem */
+        // DeviceObject represents the file system instead of a logical volume.
         DPRINT1("Closing global NTFS!\n");
-        Irp->IoStatus.Information = STATUS_SUCCESS;
+        Irp->IoStatus.Status = STATUS_SUCCESS;
+        Irp->IoStatus.Information = 0;
         IoCompleteRequest(Irp, IO_NO_INCREMENT);
         return STATUS_SUCCESS;
     }

@@ -41,7 +41,7 @@ typedef enum _TYPE_OF_OPEN {
     EaFile,
 } TYPE_OF_OPEN;
 
-extern PDEVICE_OBJECT NtfsDiskFileSystemDeviceObject;
+extern PDEVICE_OBJECT FileSystemDeviceObject;
 extern PDRIVER_OBJECT NtfsDriverObject;
 extern FAST_IO_DISPATCH FastIoDispatch;
 

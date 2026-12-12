@@ -42,7 +42,7 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     const ULONG CreateOptions = IrpSp->Parameters.Create.Options;
     const UINT8 Disposition = GetDisposition(CreateOptions);
 
-    if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
+    if (VolumeDeviceObject == FileSystemDeviceObject)
     {
         // DeviceObject represents the file system instead of a logical volume.
         DPRINT1("Opening file system\n");

@@ -19,7 +19,7 @@
 #pragma alloc_text(PAGE, NtfsFsdShutdown)
 #endif
 
-PDEVICE_OBJECT NtfsDiskFileSystemDeviceObject;
+PDEVICE_OBJECT FileSystemDeviceObject;
 
 #define TAG_IRP_CTXT 'iftN'
 #define TAG_ATT_CTXT 'aftN'
@@ -49,7 +49,7 @@ DriverEntry(_In_ PDRIVER_OBJECT DriverObject,
                             FILE_DEVICE_DISK_FILE_SYSTEM,
                             0,
                             FALSE,
-                            &NtfsDiskFileSystemDeviceObject);
+                            &FileSystemDeviceObject);
     if (!NT_SUCCESS( Status )) {
         DPRINT("NtfsDriverEntry: Failed with Status %X\n", Status);
         return Status;
@@ -99,9 +99,9 @@ DriverEntry(_In_ PDRIVER_OBJECT DriverObject,
     // Get global driver settings from registry
     GetGlobalSettingsFromRegistry();
 
-    // Register file system
-    IoRegisterFileSystem(NtfsDiskFileSystemDeviceObject);
-    ObReferenceObject(NtfsDiskFileSystemDeviceObject);
+    // Register the file system
+    ObReferenceObject(FileSystemDeviceObject);
+    IoRegisterFileSystem(FileSystemDeviceObject);
 
     return STATUS_SUCCESS;
 }
@@ -137,7 +137,7 @@ NtfsFsdDeviceControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
     const PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
 
-    if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject
+    if (VolumeDeviceObject == FileSystemDeviceObject
         || GetNodeTypeCode(FileObject) != NTC_FILE)
     {
         Irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
@@ -180,7 +180,9 @@ NTAPI
 NtfsUnload(_In_ _Unreferenced_parameter_ PDRIVER_OBJECT DriverObject)
 {
     UNREFERENCED_PARAMETER(DriverObject);
-    ObDereferenceObject(NtfsDiskFileSystemDeviceObject);
+
+    ObDereferenceObject(FileSystemDeviceObject);
+    FileSystemDeviceObject = NULL;
 }
 
 _Function_class_(IRP_MJ_CLEANUP)
@@ -195,11 +197,12 @@ NtfsFsdCleanup(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * Otherwise, perform any cleanup as needed.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-cleanup
      */
-    if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
+    if (VolumeDeviceObject == FileSystemDeviceObject)
     {
-        // DeviceObject represents FileSystem
+        // DeviceObject represents the file system instead of a logical volume.
         DPRINT1("Cleaning up global NTFS!\n");
-        Irp->IoStatus.Information = STATUS_SUCCESS;
+        Irp->IoStatus.Status = STATUS_SUCCESS;
+        Irp->IoStatus.Information = 0;
         IoCompleteRequest(Irp, IO_NO_INCREMENT);
         return STATUS_SUCCESS;
     }
