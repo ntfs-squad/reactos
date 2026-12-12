@@ -1,5 +1,4 @@
 // io/ntfsinit.cpp
-
 _Function_class_(DRIVER_UNLOAD)
 VOID
 NTAPI

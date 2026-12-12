@@ -20,41 +20,41 @@
 NTSTATUS
 NtfsDestroyFileContextBlock(_In_ PIRP Irp)
 {
-    PFILE_OBJECT FileObject;
-    PFileContextBlock FileCB;
+    PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
+    PFileContextBlock FileContext = GetFileContextBlock(FileObject);
 
     PAGED_CODE();
 
-    FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
-    if (!FileObject)
+    if (!FileContext)
         return STATUS_INVALID_PARAMETER;
 
-    FileCB = FileObject->FsContext;
-    if (!FileCB)
-        return STATUS_SUCCESS;
-
-    if (FileObject->SectionObjectPointer == &FileCB->SectionObjectPointers)
+    PFSRTL_ADVANCED_FCB_HEADER FCBHeader = &FileContext->FCBHeader;
+    if (FileObject->SectionObjectPointer == &FileContext->SectionObjectPointers)
     {
         if (FileObject->PrivateCacheMap)
             CcUninitializeCacheMap(FileObject, NULL, NULL);
         FileObject->SectionObjectPointer = NULL;
     }
+
+    if (FCBHeader->NodeTypeCode == NTC_FILE_EX)
+    {
+        PFileContextBlockEx FileCB = FileObject->FsContext;
+        if (FileCB->StreamCB)
+            ExFreePool(FileCB->StreamCB);
+        if (FileCB->FileName.Buffer)
+            ExFreePool(FileCB->FileName.Buffer);
+        if (FileCB->RequestedStream)
+            ExFreePool(FileCB->RequestedStream);
+        FsRtlUninitializeFileLock(&FileCB->FileLock);
+        NtfsFileRecordDestroy(FileCB->FileRec);
+    }
+
+    if (FCBHeader->PagingIoResource)
+        ExDeleteResourceLite(FCBHeader->PagingIoResource);
+    if (FCBHeader->Resource)
+        ExDeleteResourceLite(FCBHeader->Resource);
     FileObject->FsContext = NULL;
-
-    NtfsFileRecordDestroy(FileCB->FileRec);
-    if (FileCB->StreamCB)
-        ExFreePool(FileCB->StreamCB);
-    if (FileCB->FileName.Buffer)
-        ExFreePool(FileCB->FileName.Buffer);
-    if (FileCB->RequestedStream)
-        ExFreePool(FileCB->RequestedStream);
-    FsRtlUninitializeFileLock(&FileCB->FileLock);
-    if (FileCB->CommonFCBHeader.PagingIoResource)
-        ExDeleteResourceLite(FileCB->CommonFCBHeader.PagingIoResource);
-    if (FileCB->CommonFCBHeader.Resource)
-        ExDeleteResourceLite(FileCB->CommonFCBHeader.Resource);
-    ExFreePool(FileCB);
-
+    ExFreePool(FileContext);
     return STATUS_SUCCESS;
 }
 
@@ -81,7 +81,6 @@ NtfsFsdClose(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     }
 
     NTSTATUS Status = NtfsDestroyFileContextBlock(Irp);
-
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = 0;
     IoCompleteRequest(Irp, IO_NO_INCREMENT);

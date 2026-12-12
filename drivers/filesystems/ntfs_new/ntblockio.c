@@ -17,7 +17,6 @@ DeviceIoControl(_In_    PDEVICE_OBJECT DeviceObject,
                 _Inout_ PULONG OutputBufferSize,
                 _In_    BOOLEAN Override)
 {
-    PIO_STACK_LOCATION Stack;
     IO_STATUS_BLOCK IoStatus;
     KEVENT Event;
     PIRP Irp;
@@ -43,8 +42,8 @@ DeviceIoControl(_In_    PDEVICE_OBJECT DeviceObject,
 
     if (Override)
     {
-        Stack = IoGetNextIrpStackLocation(Irp);
-        Stack->Flags |= SL_OVERRIDE_VERIFY_VOLUME;
+        PIO_STACK_LOCATION IrpSp = IoGetNextIrpStackLocation(Irp);
+        IrpSp->Flags |= SL_OVERRIDE_VERIFY_VOLUME;
     }
 
     DPRINT("Calling IO Driver... with irp %p\n", Irp);

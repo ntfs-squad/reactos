@@ -29,55 +29,26 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     PUCHAR Buffer = (PUCHAR)(GetBuffer(Irp));
     LARGE_INTEGER ByteOffset = IrpSp->Parameters.Write.ByteOffset;
     ULONG Length = IrpSp->Parameters.Write.Length;
-    PFILE_OBJECT FileObj = IrpSp->FileObject;
-    PFileContextBlock FileCB = (PFileContextBlock)FileObj->FsContext;
-    PNtfsVolume DiskVolume;
-    PNtfsFileRecord FileRec;
-    AttributeType RequestedType;
-    PWSTR RequestedStream;
+    PFILE_OBJECT FileObject = IrpSp->FileObject;
+    PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
+    PFileContextBlockEx FileCB = GetFileContextBlockEx(FileObject);
+    PNtfsVolume DiskVolume = VolumeCB ? VolumeCB->DiskVolume : NULL;
 
-    if (FileCB && FileCB->IsVolume)
+    if (!FileCB || !DiskVolume || NtfsVolumeIsReadOnly(DiskVolume))
     {
-        Status = STATUS_INVALID_DEVICE_REQUEST;
+        Status = GetFsContext(FileObject) ? STATUS_INVALID_DEVICE_REQUEST : STATUS_INVALID_PARAMETER;
         goto Done;
     }
 
-    DiskVolume = ((PVolumeContextBlock)VolumeDeviceObject->DeviceExtension)->DiskVolume;
-    if (NtfsVolumeIsReadOnly(DiskVolume))
-    {
-        // Disk is read-only. Don't try to write anything.
-        Status = STATUS_INVALID_DEVICE_REQUEST;
-        goto Done;
-    }
+    PNtfsFileRecord FileRec = FileCB->FileRec;
+    AttributeType RequestedType = FileCB->RequestedType;
+    PWSTR RequestedStream = FileCB->RequestedStream;
 
-    // Sometimes the file context block is still available, and sometimes it's not.
-    if (FileCB)
+    // Set the offset to end of file if FILE_APPEND_DATA is set
+    if (FileCB->DesiredAccess == FILE_APPEND_DATA)
     {
-        FileRec = FileCB->FileRec;
-        RequestedType = FileCB->RequestedType;
-        RequestedStream = FileCB->RequestedStream;
-
-        // Set the offset to end of file if FILE_APPEND_DATA is set
-        if (FileCB->DesiredAccess == FILE_APPEND_DATA)
-        {
-            ByteOffset.HighPart = -1;
-            ByteOffset.LowPart = FILE_WRITE_TO_END_OF_FILE;
-        }
-    }
-
-    else
-    {
-        Status = NtfsVolumeGetFileRecordFromQuery(DiskVolume,
-                                                  FileObj->FileName.Buffer,
-                                                  &FileRec,
-                                                  &RequestedType,
-                                                  &RequestedStream);
-        if (!NT_SUCCESS(Status))
-        {
-            DPRINT1("Unable to find file record!\n");
-            Status = STATUS_INVALID_PARAMETER;
-            goto Done;
-        }
+        ByteOffset.HighPart = -1;
+        ByteOffset.LowPart = FILE_WRITE_TO_END_OF_FILE;
     }
 
     Status = NtfsFileRecordWriteFileData(FileRec,
@@ -90,8 +61,8 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         goto Done;
 
     Information = Length;
-    if (IrpSp->FileObject->Flags & FO_SYNCHRONOUS_IO)
-        IrpSp->FileObject->CurrentByteOffset.QuadPart = ByteOffset.QuadPart + Length;
+    if (Length && (FileObject->Flags & FO_SYNCHRONOUS_IO))
+        FileObject->CurrentByteOffset.QuadPart = ByteOffset.QuadPart + Length;
 
 Done:
     Irp->IoStatus.Status = Status;

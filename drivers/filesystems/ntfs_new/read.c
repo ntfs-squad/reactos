@@ -11,38 +11,33 @@
 /* GLOBALS *****************************************************************/
 
 /* FUNCTIONS ****************************************************************/
+static
 NTSTATUS
-NtfsFsdReadVolume(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-                  _Inout_ PIRP Irp)
+ReadVolumeFile(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp,
+    _In_ PULONG Information)
 {
     NTSTATUS Status;
-    ULONG Information = 0;
     IO_STATUS_BLOCK IoStatus;
     KEVENT Event;
     PIRP ReadIrp;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
-    PUCHAR Buffer = (PUCHAR)(GetBuffer(Irp));
+    PFILE_OBJECT FileObject = IrpSp->FileObject;
     PVolumeContextBlock VolCB = VolumeDeviceObject->DeviceExtension;
     LARGE_INTEGER ReadOffset = IrpSp->Parameters.Read.ByteOffset;
     ULONG RequestedLength = IrpSp->Parameters.Read.Length;
     ULONG BytesPerSector = NtfsVolumeGetBytesPerSector(VolCB->DiskVolume);
 
-    ASSERT(((PFileContextBlock)(IrpSp->FileObject->FsContext))->IsVolume);
+    ASSERT(GetNodeTypeCode(FileObject) == NTC_FILE);
 
     if (ReadOffset.QuadPart < 0 || !BytesPerSector ||
         ReadOffset.QuadPart % BytesPerSector || RequestedLength % BytesPerSector)
-    {
-        Status = STATUS_INVALID_PARAMETER;
-        goto Done;
-    }
+        return STATUS_INVALID_PARAMETER;
 
     ULONGLONG VolumeSize = NtfsVolumeGetSize(VolCB->DiskVolume);
-
     if (ReadOffset.QuadPart >= VolumeSize)
-    {
-        Status = STATUS_END_OF_FILE;
-        goto Done;
-    }
+        return STATUS_END_OF_FILE;
 
     /* Subtract before comparing to avoid overflowing ReadOffset + RequestedLength. */
     if ((ULONGLONG)RequestedLength > (ULONGLONG)(VolumeSize - ReadOffset.QuadPart))
@@ -53,10 +48,7 @@ NtfsFsdReadVolume(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     if (!Irp->MdlAddress && !Irp->AssociatedIrp.SystemBuffer)
     {
         if (!IoAllocateMdl(Irp->UserBuffer, RequestedLength, FALSE, FALSE, Irp))
-        {
-            Status = STATUS_INSUFFICIENT_RESOURCES;
-            goto Done;
-        }
+            return STATUS_INSUFFICIENT_RESOURCES;
 
         Status = STATUS_SUCCESS;
         _SEH2_TRY
@@ -73,16 +65,14 @@ NtfsFsdReadVolume(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         {
             IoFreeMdl(Irp->MdlAddress);
             Irp->MdlAddress = NULL;
-            goto Done;
+            return Status;
         }
         /* The I/O manager unlocks and frees this MDL when Irp completes. */
     }
 
+    PUCHAR Buffer = GetBuffer(Irp);
     if (!Buffer)
-    {
-        Status = STATUS_INSUFFICIENT_RESOURCES;
-        goto Done;
-    }
+        return STATUS_INSUFFICIENT_RESOURCES;
 
     KeInitializeEvent(&Event, NotificationEvent, FALSE);
     ReadIrp = IoBuildSynchronousFsdRequest(IRP_MJ_READ,
@@ -93,10 +83,7 @@ NtfsFsdReadVolume(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                                           &Event,
                                           &IoStatus);
     if (!ReadIrp)
-    {
-        Status = STATUS_INSUFFICIENT_RESOURCES;
-        goto Done;
-    }
+        return STATUS_INSUFFICIENT_RESOURCES;
 
     Status = IoCallDriver(VolCB->StorageDevice, ReadIrp);
     if (Status == STATUS_PENDING)
@@ -104,17 +91,12 @@ NtfsFsdReadVolume(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         KeWaitForSingleObject(&Event, Executive, KernelMode, FALSE, NULL);
         Status = IoStatus.Status;
     }
-
     if (!NT_SUCCESS(Status))
-        goto Done;
+        return Status;
 
-    Information = IoStatus.Information;
-    if (IrpSp->FileObject->Flags & FO_SYNCHRONOUS_IO)
-        IrpSp->FileObject->CurrentByteOffset.QuadPart = ReadOffset.QuadPart + Information;
-Done:
-    Irp->IoStatus.Status = Status;
-    Irp->IoStatus.Information = Information;
-    IoCompleteRequest(Irp, IO_DISK_INCREMENT);
+    *Information = IoStatus.Information;
+    if (FileObject->Flags & FO_SYNCHRONOUS_IO)
+        FileObject->CurrentByteOffset.QuadPart = ReadOffset.QuadPart + *Information;
     return Status;
 }
 
@@ -133,11 +115,12 @@ NtfsFsdRead(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     NTSTATUS Status = STATUS_SUCCESS;
     ULONG Information = 0;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    PFILE_OBJECT FileObject = IrpSp->FileObject;
+    PFileContextBlock FileContext = GetFileContextBlock(FileObject);
     LARGE_INTEGER ReadOffset = IrpSp->Parameters.Read.ByteOffset;
     ULONGLONG RequestedLength = IrpSp->Parameters.Read.Length;
-    PFileContextBlock FileCB = (PFileContextBlock)IrpSp->FileObject->FsContext;
 
-    if (!FileCB)
+    if (!FileContext)
     {
         Status = STATUS_INVALID_PARAMETER;
         goto Done;
@@ -147,9 +130,13 @@ NtfsFsdRead(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     if (!RequestedLength)
         goto Done;
 
-    if (FileCB->IsVolume)
-        return NtfsFsdReadVolume(VolumeDeviceObject, Irp);
+    if (FileContext->FCBHeader.NodeTypeCode == NTC_FILE)
+    {
+        Status = ReadVolumeFile(VolumeDeviceObject, Irp, &Information);
+        goto Done;
+    }
 
+    PFileContextBlockEx FileCB = (PFileContextBlockEx)FileContext;
     if (!FileCB->FileRec || !FileCB->RequestedType)
     {
         Status = STATUS_INVALID_PARAMETER;
@@ -183,8 +170,9 @@ NtfsFsdRead(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         goto Done;
 
     Information = IrpSp->Parameters.Read.Length - RequestedLength;
-    if (IrpSp->FileObject->Flags & FO_SYNCHRONOUS_IO)
-        IrpSp->FileObject->CurrentByteOffset.QuadPart = ReadOffset.QuadPart + Information;
+    if (FileObject->Flags & FO_SYNCHRONOUS_IO)
+        FileObject->CurrentByteOffset.QuadPart = ReadOffset.QuadPart + Information;
+
 Done:
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = Information;

@@ -14,11 +14,12 @@ GetFileBasicInformation(_In_ PFILE_OBJECT FileObject,
                         _Out_ PFILE_BASIC_INFORMATION Buffer,
                         _Inout_ PULONG Length)
 {
-    PFileContextBlock FileCB = (PFileContextBlock)FileObject->FsContext;
+    PFileContextBlockEx FileCB = GetFileContextBlockEx(FileObject);
 
-    if (FileCB->IsVolume)
+    if (!Buffer)
+        return STATUS_INVALID_USER_BUFFER;
+    if (!FileCB)
         return STATUS_INVALID_DEVICE_REQUEST;
-
     if (*Length < sizeof(FILE_BASIC_INFORMATION))
         return STATUS_BUFFER_TOO_SMALL;
 
@@ -46,25 +47,36 @@ GetFileStandardInformation(_In_ PFILE_OBJECT FileObject,
                            _Out_ PFILE_STANDARD_INFORMATION Buffer,
                            _Inout_ PULONG Length)
 {
+    PFileContextBlock FileContext = GetFileContextBlock(FileObject);
+
+    if (!FileContext)
+        return STATUS_INVALID_DEVICE_REQUEST;
+    if (!Buffer)
+        return STATUS_INVALID_USER_BUFFER;
     if (*Length < sizeof(FILE_STANDARD_INFORMATION))
         return STATUS_BUFFER_TOO_SMALL;
 
-    PFileContextBlock FileCB = (PFileContextBlock)FileObject->FsContext;
-    if (FileCB->IsVolume)
+    PFSRTL_ADVANCED_FCB_HEADER FCBHeader = &FileContext->FCBHeader;
+    switch(FCBHeader->NodeTypeCode)
+    {
+    case NTC_FILE_EX:
+    {
+        PFileContextBlockEx FileCB = FileObject->FsContext;
+        PFileRecordHeader FileRecordHeader = NtfsFileRecordGetHeader(FileCB->FileRec);
+        Buffer->Directory = !!(FileRecordHeader->Flags & FR_IS_DIRECTORY);
+        Buffer->NumberOfLinks = FileRecordHeader->HardLinkCount;
+        Buffer->DeletePending = !!(FileCB->CreateOptions & FILE_DELETE_ON_CLOSE);
+        break;
+    }
+    case NTC_FILE:
     {
         RtlZeroMemory(Buffer, sizeof(FILE_STANDARD_INFORMATION));
         Buffer->NumberOfLinks = 1;
-        goto Done;
+    }
     }
 
-    PFileRecordHeader Header = NtfsFileRecordGetHeader(FileCB->FileRec);
-    Buffer->Directory = !!(Header->Flags & FR_IS_DIRECTORY);
-    Buffer->NumberOfLinks = Header->HardLinkCount;
-    Buffer->DeletePending = !!(FileCB->CreateOptions & FILE_DELETE_ON_CLOSE);
-
-Done:
-    Buffer->AllocationSize = FileCB->CommonFCBHeader.AllocationSize;
-    Buffer->EndOfFile = FileCB->CommonFCBHeader.FileSize;
+    Buffer->AllocationSize = FCBHeader->AllocationSize;
+    Buffer->EndOfFile = FCBHeader->FileSize;
     *Length -= sizeof(FILE_STANDARD_INFORMATION);
     return STATUS_SUCCESS;
 }
@@ -75,12 +87,13 @@ GetFileNameInformation(_In_ PFILE_OBJECT FileObject,
                        _Out_ PFILE_NAME_INFORMATION Buffer,
                        _Inout_ PULONG Length)
 {
-    PFileContextBlock FileCB = (PFileContextBlock)FileObject->FsContext;
+    PFileContextBlockEx FileCB = GetFileContextBlockEx(FileObject);
     const ULONG FileNameInfoSize = FIELD_OFFSET(FILE_NAME_INFORMATION, FileName);
 
-    if (FileCB->IsVolume)
+    if (!Buffer)
+        return STATUS_INVALID_USER_BUFFER;
+    if (!FileCB)
         return STATUS_INVALID_DEVICE_REQUEST;
-
     if (*Length < FileNameInfoSize)
         return STATUS_BUFFER_TOO_SMALL;
 
@@ -103,11 +116,12 @@ GetFileInternalInformation(_In_ PFILE_OBJECT FileObject,
      * The FILE_INTERNAL_INFORMATION structure is used to query for the file
      * system's 8-byte file reference number for a file.
      */
-    PFileContextBlock FileCB = (PFileContextBlock)FileObject->FsContext;
+    PFileContextBlockEx FileCB = GetFileContextBlockEx(FileObject);
 
-    if (FileCB->IsVolume)
+    if (!FileCB)
         return STATUS_INVALID_DEVICE_REQUEST;
-
+    if (!Buffer)
+        return STATUS_INVALID_USER_BUFFER;
     if (*Length < sizeof(FILE_INTERNAL_INFORMATION))
         return STATUS_BUFFER_TOO_SMALL;
 
@@ -122,6 +136,8 @@ GetFilePositionInformation(_In_ PFILE_OBJECT FileObject,
                            _Out_ PFILE_POSITION_INFORMATION Buffer,
                            _Inout_ PULONG Length)
 {
+    if (!Buffer)
+        return STATUS_INVALID_USER_BUFFER;
     if (*Length < sizeof(FILE_POSITION_INFORMATION))
         return STATUS_BUFFER_TOO_SMALL;
 
@@ -137,6 +153,8 @@ SetFilePositionInformation(_Inout_ PFILE_OBJECT FileObject,
                            _In_ const PFILE_POSITION_INFORMATION Buffer,
                            _In_ ULONG Length)
 {
+    if (!VolCB || !Buffer)
+        return STATUS_INVALID_PARAMETER;
     if (Length < sizeof(*Buffer))
         return STATUS_BUFFER_TOO_SMALL;
 
@@ -158,11 +176,12 @@ GetFileNetworkOpenInformation(_In_ PFILE_OBJECT FileObject,
                               _Out_ PFILE_NETWORK_OPEN_INFORMATION Buffer,
                               _Inout_ PULONG Length)
 {
-    PFileContextBlock FileCB = (PFileContextBlock)FileObject->FsContext;
+    PFileContextBlockEx FileCB = GetFileContextBlockEx(FileObject);
 
-    if (FileCB->IsVolume)
+    if (!FileCB)
         return STATUS_INVALID_DEVICE_REQUEST;
-
+    if (!Buffer)
+        return STATUS_INVALID_USER_BUFFER;
     if (*Length < sizeof(FILE_NETWORK_OPEN_INFORMATION))
         return STATUS_BUFFER_TOO_SMALL;
 
@@ -175,8 +194,8 @@ GetFileNetworkOpenInformation(_In_ PFILE_OBJECT FileObject,
     if (!NT_SUCCESS(Status))
         return Status;
 
-    Buffer->AllocationSize = FileCB->CommonFCBHeader.AllocationSize;
-    Buffer->EndOfFile = FileCB->CommonFCBHeader.FileSize;
+    Buffer->AllocationSize = FileCB->FileContext.FCBHeader.AllocationSize;
+    Buffer->EndOfFile = FileCB->FileContext.FCBHeader.FileSize;
     Buffer->CreationTime.QuadPart = StdInfo->CreationTime;
     Buffer->LastAccessTime.QuadPart = StdInfo->LastAccessTime;
     Buffer->LastWriteTime.QuadPart = StdInfo->LastWriteTime;
@@ -206,20 +225,21 @@ ContainsWildcard(PUNICODE_STRING String)
 
 static
 NTSTATUS
-GetFileBothDirectoryInformation(_In_    PFILE_OBJECT FileObject,
-                                _In_    UCHAR IrpFlags,
-                                _Inout_opt_ PUNICODE_STRING FileNameFilter,
+GetFileBothDirectoryInformation(_In_    PIO_STACK_LOCATION IrpSp,
                                 _Out_   PFILE_BOTH_DIR_INFORMATION Buffer,
                                 _Inout_ PULONG Length)
 {
     NTSTATUS Status;
-    PFileContextBlock FileCB = (PFileContextBlock)FileObject->FsContext;
     PFILE_BOTH_DIR_INFORMATION PreviousEntry = NULL;
-    BOOLEAN ReturnSingleEntry = !!(IrpFlags & SL_RETURN_SINGLE_ENTRY);
-    BOOLEAN RestartScan = !!(IrpFlags & SL_RESTART_SCAN);
+    BOOLEAN ReturnSingleEntry = !!(IrpSp->Flags & SL_RETURN_SINGLE_ENTRY);
+    BOOLEAN RestartScan = !!(IrpSp->Flags & SL_RESTART_SCAN);
+    PUNICODE_STRING FileNameFilter = IrpSp->Parameters.QueryDirectory.FileName;
+    PFileContextBlockEx FileCB = GetFileContextBlockEx(IrpSp->FileObject);
 
-    if (!FileCB || !FileCB->FileRec)
+    if (!FileCB)
         return STATUS_INVALID_PARAMETER;
+    if (!Buffer)
+        return STATUS_INVALID_USER_BUFFER;
 
     /* Optimization: If there's no wild cards and a file name filter
      * is specified, we will only return one entry.
@@ -228,7 +248,7 @@ GetFileBothDirectoryInformation(_In_    PFILE_OBJECT FileObject,
         !ContainsWildcard(FileNameFilter))
         ReturnSingleEntry = TRUE;
 
-    ExEnterCriticalRegionAndAcquireResourceExclusive(&FileCB->MainResource);
+    ExEnterCriticalRegionAndAcquireResourceExclusive(&FileCB->FileContext.MainResource);
     for (;;)
     {
         PFileNameEx Name, ShortName;
@@ -281,7 +301,7 @@ GetFileBothDirectoryInformation(_In_    PFILE_OBJECT FileObject,
         if (Status == STATUS_NO_MORE_FILES)
             Status = STATUS_SUCCESS;
     }
-    ExReleaseResourceAndLeaveCriticalRegion(&FileCB->MainResource);
+    ExReleaseResourceAndLeaveCriticalRegion(&FileCB->FileContext.MainResource);
     return Status;
 }
 
@@ -310,25 +330,13 @@ NtfsFsdQueryInformation(_In_    PDEVICE_OBJECT VolumeDeviceObject,
      */
     NTSTATUS Status;
     ULONG Information = 0;
-    PIO_STACK_LOCATION IoStack = IoGetCurrentIrpStackLocation(Irp);
-    FILE_INFORMATION_CLASS FileInfoRequest = IoStack->Parameters.QueryFile.FileInformationClass;
-    PFILE_OBJECT FileObject = IoStack->FileObject;
+    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    FILE_INFORMATION_CLASS FileInfoRequest = IrpSp->Parameters.QueryFile.FileInformationClass;
+    PFILE_OBJECT FileObject = IrpSp->FileObject;
     PVOID Buffer = GetBuffer(Irp);
-    ULONG BufferLength = IoStack->Parameters.QueryFile.Length;
+    ULONG BufferLength = IrpSp->Parameters.QueryFile.Length;
 
     UNREFERENCED_PARAMETER(VolumeDeviceObject);
-
-    if (!FileObject->FsContext)
-    {
-        DPRINT1("NtfsFsdQueryInformation() called with NULL FsContext!\n");
-        Status = STATUS_INVALID_DEVICE_REQUEST;
-        goto Done;
-    }
-    if (!Buffer)
-    {
-        Status = STATUS_INVALID_USER_BUFFER;
-        goto Done;
-    }
 
     switch (FileInfoRequest)
     {
@@ -370,7 +378,8 @@ NtfsFsdQueryInformation(_In_    PDEVICE_OBJECT VolumeDeviceObject,
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    Information = IoStack->Parameters.QueryFile.Length - BufferLength;
+    Information = IrpSp->Parameters.QueryFile.Length - BufferLength;
+
 Done:
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = Information;
@@ -399,17 +408,6 @@ NtfsFsdSetInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     PVOID Buffer = Irp->AssociatedIrp.SystemBuffer;
     ULONG BufferLength = IrpSp->Parameters.SetFile.Length;
 
-    if (!FileObject->FsContext)
-    {
-        Status = STATUS_INVALID_DEVICE_REQUEST;
-        goto Done;
-    }
-    if (!Buffer)
-    {
-        Status = STATUS_INVALID_PARAMETER;
-        goto Done;
-    }
-
     switch (FileInfoRequest)
     {
     case FilePositionInformation:
@@ -423,7 +421,6 @@ NtfsFsdSetInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         break;
     }
 
-Done:
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = 0;
     IoCompleteRequest(Irp, IO_NO_INCREMENT);
@@ -448,27 +445,13 @@ NtfsFsdDirectoryControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
     UNREFERENCED_PARAMETER(VolumeDeviceObject);
 
-    if (!IrpSp->FileObject->FsContext)
-    {
-        DPRINT1("NtfsFsdDirectoryControl() called with NULL FsContext!\n");
-        Status = STATUS_INVALID_DEVICE_REQUEST;
-        goto Done;
-    }
-    if (!Buffer)
-    {
-        Status = STATUS_INVALID_USER_BUFFER;
-        goto Done;
-    }
-
     if (IrpSp->MinorFunction == IRP_MN_QUERY_DIRECTORY)
     {
         FILE_INFORMATION_CLASS FileInformationRequest = IrpSp->Parameters.QueryDirectory.FileInformationClass;
         switch(FileInformationRequest)
         {
         case FileBothDirectoryInformation:
-            Status = GetFileBothDirectoryInformation(IrpSp->FileObject,
-                                                     IrpSp->Flags,
-                                                     IrpSp->Parameters.QueryDirectory.FileName,
+            Status = GetFileBothDirectoryInformation(IrpSp,
                                                      (PFILE_BOTH_DIR_INFORMATION)Buffer,
                                                      &BufferLength);
             break;
@@ -498,6 +481,7 @@ NtfsFsdDirectoryControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         goto Done;
 
     Information = IrpSp->Parameters.QueryDirectory.Length - BufferLength;
+
 Done:
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = Information;

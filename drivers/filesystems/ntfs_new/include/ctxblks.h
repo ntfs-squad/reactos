@@ -7,13 +7,27 @@
  */
 
 #include <ntifs.h>
-
-// attributes.h needs to be included before this one.
 #include <pshpack1.h>
 #include <poppack.h>
 
 #define GetDisposition(x) ((x >> 24) & 0xFF)
 #define GetCreateOptions(x) (x & 0xFFFFFF)
+
+/* *** NODE TYPE CODE (NTC) ***
+ * Identifies the structure in FsContext. Values are arbitrary.
+ */
+#define NTC_FILE    ((CSHORT)0x7700) // Raw volume files
+#define NTC_FILE_EX ((CSHORT)0x7701) // Normal files
+
+#define GetFsContext(_FileObject) \
+    ((_FileObject) ? (_FileObject)->FsContext : NULL)
+#define GetNodeTypeCode(_FileObject) \
+    (GetFsContext(_FileObject) ? ((PFSRTL_ADVANCED_FCB_HEADER)GetFsContext(_FileObject))->NodeTypeCode : 0)
+#define GetFileContextBlock(_FileObject) \
+    (GetNodeTypeCode(_FileObject) == NTC_FILE || GetNodeTypeCode(_FileObject) == NTC_FILE_EX ? \
+        (PFileContextBlock)GetFsContext(_FileObject) : NULL)
+#define GetFileContextBlockEx(_FileObject) \
+    (GetNodeTypeCode(_FileObject) == NTC_FILE_EX ? (PFileContextBlockEx)GetFsContext(_FileObject) : NULL)
 
 typedef struct NtfsVolume NtfsVolume;
 typedef NtfsVolume* PNtfsVolume;
@@ -33,34 +47,36 @@ typedef struct _SCB
     SECTION_OBJECT_POINTERS SectionObjectPointers;
 } StreamContextBlock, *PStreamContextBlock;
 
-typedef struct _FCB
+typedef struct _FileContextBlock
 {
-    // NT Required FCB Header - needed for proper resource management
-    FSRTL_ADVANCED_FCB_HEADER CommonFCBHeader;
+    FSRTL_ADVANCED_FCB_HEADER FCBHeader;
     SECTION_OBJECT_POINTERS SectionObjectPointers;
-    FILE_LOCK FileLock;
     ERESOURCE MainResource;
     ERESOURCE PagingIoResource;
     FAST_MUTEX HeaderMutex;
+} FileContextBlock, *PFileContextBlock;
+
+typedef struct _FileContextBlockEx
+{
+    FileContextBlock FileContext;
+    FILE_LOCK FileLock;
 
     PNtfsFileRecord FileRec;
     ULONG CreateOptions;
     ACCESS_MASK DesiredAccess;
-    BOOLEAN IsVolume;
-
-    // Used for file name information;
     UNICODE_STRING FileName;
-
-    // Used for Alternate Data Streams (ADS)
     AttributeType RequestedType;
     PWSTR RequestedStream;
 
-    // Consider moving, multiple files can point to the same stream in NTFS.
+    /* TODO: Move to FsContext2.
+     * Multiple files can point to the same stream in NTFS.
+     */
     PStreamContextBlock StreamCB;
-} FileContextBlock, *PFileContextBlock;
+} FileContextBlockEx, *PFileContextBlockEx;
 
-// CommonFCBHeader must be the first object in the FCB, breaks launching executables
-C_ASSERT(FIELD_OFFSET(FileContextBlock, CommonFCBHeader) == 0);
+// I/O manager and MM access FSRTL_ADVANCED_FCB_HEADER through FsContext.
+C_ASSERT(FIELD_OFFSET(FileContextBlock, FCBHeader) == 0);
+C_ASSERT(FIELD_OFFSET(FileContextBlockEx, FileContext) == 0);
 
 NTSTATUS
 NtfsDestroyFileContextBlock(_In_ PIRP Irp);

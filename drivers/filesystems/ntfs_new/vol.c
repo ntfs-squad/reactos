@@ -229,10 +229,10 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      */
     NTSTATUS Status;
     ULONG Information = 0;
-    PIO_STACK_LOCATION IoStack = IoGetCurrentIrpStackLocation(Irp);
-    FS_INFORMATION_CLASS FSInfoRequest = IoStack->Parameters.QueryVolume.FsInformationClass;
+    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    FS_INFORMATION_CLASS FSInfoRequest = IrpSp->Parameters.QueryVolume.FsInformationClass;
     PVOID SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
-    ULONG BufferLength = IoStack->Parameters.QueryVolume.Length;
+    ULONG BufferLength = IrpSp->Parameters.QueryVolume.Length;
 
     switch (FSInfoRequest)
     {
@@ -264,8 +264,9 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     }
     if (!NT_SUCCESS(Status) && Status != STATUS_BUFFER_OVERFLOW)
         goto Done;
-    
-    Information = IoStack->Parameters.QueryVolume.Length - BufferLength;
+
+    Information = IrpSp->Parameters.QueryVolume.Length - BufferLength;
+
 Done:
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = Information;
@@ -287,10 +288,10 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
     NTSTATUS Status;
     ULONG Information = 0;
-    PIO_STACK_LOCATION IoStack = IoGetCurrentIrpStackLocation(Irp);
-    FS_INFORMATION_CLASS FSInfoRequest = IoStack->Parameters.QueryVolume.FsInformationClass;
+    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    FS_INFORMATION_CLASS FSInfoRequest = IrpSp->Parameters.QueryVolume.FsInformationClass;
     PVOID SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
-    ULONG BufferLength = IoStack->Parameters.QueryFile.Length;
+    ULONG BufferLength = IrpSp->Parameters.QueryFile.Length;
 
     switch (FSInfoRequest)
     {
@@ -309,7 +310,8 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    Information = IoStack->Parameters.QueryFile.Length - BufferLength;
+    Information = IrpSp->Parameters.QueryFile.Length - BufferLength;
+
 Done:
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = Information;

@@ -359,17 +359,12 @@ NTAPI
 NtfsFastIoAcquireFileForNtCreateSection(
     _In_ PFILE_OBJECT FileObject)
 {
-    PFileContextBlock FileCB;
+    PFSRTL_ADVANCED_FCB_HEADER FCBHeader = GetFsContext(FileObject);
 
-    if (!FileObject)
+    if (!FCBHeader || !FCBHeader->Resource)
         return FALSE;
 
-    FileCB = (PFileContextBlock)FileObject->FsContext;
-    if (!FileCB)
-        return FALSE;
-
-    // Acquire the main resource exclusively
-    return ExAcquireResourceExclusiveLite(&FileCB->MainResource, TRUE);
+    return ExAcquireResourceExclusiveLite(FCBHeader->Resource, TRUE);
 }
 
 BOOLEAN
@@ -377,16 +372,11 @@ NTAPI
 NtfsFastIoReleaseFileForNtCreateSection(
     _In_ PFILE_OBJECT FileObject)
 {
-    PFileContextBlock FileCB;
+    PFSRTL_ADVANCED_FCB_HEADER FCBHeader = GetFsContext(FileObject);
 
-    if (!FileObject)
+    if (!FCBHeader || !FCBHeader->Resource)
         return FALSE;
 
-    FileCB = (PFileContextBlock)FileObject->FsContext;
-    if (!FileCB)
-        return FALSE;
-
-    // Release the main resource
-    ExReleaseResourceLite(&FileCB->MainResource);
+    ExReleaseResourceLite(FCBHeader->Resource);
     return TRUE;
 }

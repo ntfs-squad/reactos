@@ -135,11 +135,10 @@ NtfsFsdDeviceControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-device-control
      */
 
-    PVolumeContextBlock DeviceExt;
-    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
-    PFileContextBlock FileCB = IrpSp->FileObject ? IrpSp->FileObject->FsContext : NULL;
+    const PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
 
-    if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject || !FileCB || !FileCB->IsVolume)
+    if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject
+        || GetNodeTypeCode(FileObject) != NTC_FILE)
     {
         Irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
         Irp->IoStatus.Information = 0;
@@ -147,13 +146,13 @@ NtfsFsdDeviceControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         return STATUS_INVALID_DEVICE_REQUEST;
     }
 
-    DeviceExt = (PVolumeContextBlock)(VolumeDeviceObject->DeviceExtension);
+    PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
     IoSkipCurrentIrpStackLocation(Irp);
 
     /* Lower driver will complete - we don't have to */
     // IrpContext->Flags &= ~IRPCONTEXT_COMPLETE;
 
-    return IoCallDriver(DeviceExt->StorageDevice, Irp);
+    return IoCallDriver(VolumeCB->StorageDevice, Irp);
 }
 
 _Function_class_(IRP_MJ_SHUTDOWN)
@@ -170,6 +169,8 @@ NtfsFsdShutdown (_In_ PDEVICE_OBJECT VolumeDeviceObject,
      */
     DPRINT1("NtfsFsdShutdown: called!\n");
     DPRINT1("No cleanup routine exists yet!\n");
+    UNREFERENCED_PARAMETER(VolumeDeviceObject);
+    UNREFERENCED_PARAMETER(Irp);
     return STATUS_SUCCESS;
 }
 
@@ -194,9 +195,6 @@ NtfsFsdCleanup(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * Otherwise, perform any cleanup as needed.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-cleanup
      */
-    PIO_STACK_LOCATION IrpSp;
-    PFileContextBlock FileCB;
-
     if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
     {
         // DeviceObject represents FileSystem
@@ -206,13 +204,9 @@ NtfsFsdCleanup(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         return STATUS_SUCCESS;
     }
 
-    IrpSp = IoGetCurrentIrpStackLocation(Irp);
-    FileCB = (PFileContextBlock)IrpSp->FileObject->FsContext;
-
     // Do not free the FCB/stream structures here. Cleanup is called when the
     // last handle is closed, but the file object may still be referenced by
     // the cache/section. The actual deallocation is done on IRP_MJ_CLOSE.
-    UNREFERENCED_PARAMETER(FileCB);
 
     // TODO: How do we determine when the volume needs to get cleaned up?
 

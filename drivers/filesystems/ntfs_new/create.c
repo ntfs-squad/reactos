@@ -41,7 +41,6 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     PFILE_OBJECT FileObject = IrpSp->FileObject;
     const ULONG CreateOptions = IrpSp->Parameters.Create.Options;
     const UINT8 Disposition = GetDisposition(CreateOptions);
-    const BOOLEAN IsVolume = FileObject->FileName.Length == 0 && FileObject->RelatedFileObject == NULL;
 
     if (VolumeDeviceObject == NtfsDiskFileSystemDeviceObject)
     {
@@ -51,20 +50,49 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         Information = FILE_OPENED;
         goto Done;
     }
+    if (!FileObject)
+    {
+        Status = STATUS_INVALID_PARAMETER;
+        goto Done;
+    }
 
-    // Allocate File Context Block
-    PNtfsVolume DiskVolume = ((PVolumeContextBlock)VolumeDeviceObject->DeviceExtension)->DiskVolume;
-    FileObject->FsContext = ExAllocatePoolZero(NonPagedPool, sizeof(FileContextBlock), TAG_NTFS);
-    PFileContextBlock FileCB = FileObject->FsContext;
-    if (!FileCB)
+    PVolumeContextBlock VolCB = VolumeDeviceObject->DeviceExtension;
+    const BOOLEAN IsVolume = FileObject->FileName.Length == 0 && FileObject->RelatedFileObject == NULL;
+    const SIZE_T ContextSize = IsVolume ? sizeof(FileContextBlock) : sizeof(FileContextBlockEx);
+    PFileContextBlock FileContext = ExAllocatePoolZero(NonPagedPool, ContextSize, TAG_NTFS);
+    if (!FileContext)
     {
         Status = STATUS_INSUFFICIENT_RESOURCES;
         goto Done;
     }
 
+    FileContext->FCBHeader.NodeTypeCode = IsVolume ? NTC_FILE : NTC_FILE_EX;
+    FileContext->FCBHeader.NodeByteSize = (CSHORT)ContextSize;
+
+    Status = ExInitializeResourceLite(&FileContext->MainResource);
+    if (!NT_SUCCESS(Status))
+    {
+        ExFreePool(FileContext);
+        goto Done;
+    }
+    FileContext->FCBHeader.Resource = &FileContext->MainResource;
+
+    Status = ExInitializeResourceLite(&FileContext->PagingIoResource);
+    if (!NT_SUCCESS(Status))
+    {
+        ExDeleteResourceLite(&FileContext->MainResource);
+        ExFreePool(FileContext);
+        goto Done;
+    }
+    FileContext->FCBHeader.PagingIoResource = &FileContext->PagingIoResource;
+
+    ExInitializeFastMutex(&FileContext->HeaderMutex);
+    FsRtlSetupAdvancedHeader(&FileContext->FCBHeader, &FileContext->HeaderMutex);
+    FileObject->FsContext = FileContext;
+    FileObject->SectionObjectPointer = &FileContext->SectionObjectPointers;
+
     if (IsVolume)
     {
-        Status = STATUS_SUCCESS;
         if (Disposition != FILE_OPEN && Disposition != FILE_OPEN_IF)
             Status = STATUS_ACCESS_DENIED;
         else if (CreateOptions & FILE_DIRECTORY_FILE)
@@ -73,15 +101,26 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
             Status = STATUS_INVALID_PARAMETER;
         if (!NT_SUCCESS(Status))
             goto Done;
-        goto InitializeFcb;
+
+        LARGE_INTEGER VolumeSize;
+        VolumeSize.QuadPart = NtfsVolumeGetSize(VolCB->DiskVolume);
+        FileContext->FCBHeader.IsFastIoPossible = FastIoIsNotPossible;
+        FileContext->FCBHeader.AllocationSize = VolumeSize;
+        FileContext->FCBHeader.FileSize = VolumeSize;
+        FileContext->FCBHeader.ValidDataLength = VolumeSize;
+        FileObject->Flags |= FO_NO_INTERMEDIATE_BUFFERING;
+        Information = FILE_OPENED;
+        goto Done;
     }
 
+    PFileContextBlockEx FileCB = (PFileContextBlockEx)FileContext;
+    FsRtlInitializeFileLock(&FileCB->FileLock, NULL, NULL);
 #if 0
     // TODO: Check file access rights for user requests or SL_FORCE_ACCESS_CHECK.
     BOOLEAN PerformAccessChecks = (Irp->RequestorMode == UserMode) ||
                                   (IrpSp->Flags & SL_FORCE_ACCESS_CHECK);
 #endif
-    Status = NtfsVolumeGetFileRecordFromQuery(DiskVolume,
+    Status = NtfsVolumeGetFileRecordFromQuery(VolCB->DiskVolume,
                                               FileObject->FileName.Buffer,
                                               &FileCB->FileRec,
                                               &FileCB->RequestedType,
@@ -140,40 +179,9 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         }
     }
 
-InitializeFcb:
-    FsRtlInitializeFileLock(&FileCB->FileLock, NULL, NULL);
-    Status = ExInitializeResourceLite(&FileCB->MainResource);
-    if (!NT_SUCCESS(Status))
-        goto Done;
-    FileCB->CommonFCBHeader.Resource = &FileCB->MainResource;
-
-    Status = ExInitializeResourceLite(&FileCB->PagingIoResource);
-    if (!NT_SUCCESS(Status))
-        goto Done;
-    FileCB->CommonFCBHeader.PagingIoResource = &FileCB->PagingIoResource;
-
-    ExInitializeFastMutex(&FileCB->HeaderMutex);
-    FsRtlSetupAdvancedHeader(&FileCB->CommonFCBHeader, &FileCB->HeaderMutex);
-    FileCB->CommonFCBHeader.IsFastIoPossible = FastIoIsPossible;
+    FileContext->FCBHeader.IsFastIoPossible = FastIoIsPossible;
     FileCB->CreateOptions = CreateOptions;
     FileCB->DesiredAccess = IrpSp->Parameters.Create.SecurityContext->DesiredAccess;
-    FileObject->SectionObjectPointer = &FileCB->SectionObjectPointers;
-    RtlZeroMemory(&FileCB->SectionObjectPointers, sizeof(SECTION_OBJECT_POINTERS));
-    FileCB->IsVolume = IsVolume;
-
-    if (IsVolume)
-    {
-        LARGE_INTEGER VolumeSize;
-        VolumeSize.QuadPart = NtfsVolumeGetSize(DiskVolume);
-        FileCB->CommonFCBHeader.IsFastIoPossible = FastIoIsNotPossible;
-        FileCB->CommonFCBHeader.AllocationSize = VolumeSize;
-        FileCB->CommonFCBHeader.FileSize = VolumeSize;
-        FileCB->CommonFCBHeader.ValidDataLength = VolumeSize;
-        FileObject->Flags |= FO_NO_INTERMEDIATE_BUFFERING;
-        Status = STATUS_SUCCESS;
-        Information = FILE_OPENED;
-        goto Done;
-    }
 
     // Set file name
     USHORT FileNameLength = IrpSp->FileObject->FileName.Length;
@@ -206,14 +214,14 @@ InitializeFcb:
     RtlZeroMemory(&FileCB->StreamCB->SectionObjectPointers, sizeof(SECTION_OBJECT_POINTERS));
 
     // Special case: We don't need a file size for the NULL $DATA stream of a directory.
-    PFileRecordHeader Header = NtfsFileRecordGetHeader(FileCB->FileRec);
-    if ((Header->Flags & FR_IS_DIRECTORY)
+    PFileRecordHeader FRHeader = NtfsFileRecordGetHeader(FileCB->FileRec);
+    if ((FRHeader->Flags & FR_IS_DIRECTORY)
         && FileCB->RequestedType == TypeData
         && FileCB->RequestedStream == NULL)
     {
-        FileCB->CommonFCBHeader.AllocationSize.QuadPart = 0;
-        FileCB->CommonFCBHeader.FileSize.QuadPart       = 0;
-        FileCB->CommonFCBHeader.ValidDataLength.QuadPart= 0;
+        FileContext->FCBHeader.AllocationSize.QuadPart = 0;
+        FileContext->FCBHeader.FileSize.QuadPart       = 0;
+        FileContext->FCBHeader.ValidDataLength.QuadPart= 0;
         goto InitializeCacheMap;
     }
 
@@ -228,21 +236,21 @@ InitializeFcb:
         goto Done;
     if (DataAttr->IsNonResident)
     {
-        FileCB->CommonFCBHeader.AllocationSize.QuadPart = DataAttr->NonResident.AllocatedSize;
-        FileCB->CommonFCBHeader.FileSize.QuadPart       = DataAttr->NonResident.DataSize;
-        FileCB->CommonFCBHeader.ValidDataLength.QuadPart= DataAttr->NonResident.InitalizedDataSize;
+        FileContext->FCBHeader.AllocationSize.QuadPart = DataAttr->NonResident.AllocatedSize;
+        FileContext->FCBHeader.FileSize.QuadPart       = DataAttr->NonResident.DataSize;
+        FileContext->FCBHeader.ValidDataLength.QuadPart= DataAttr->NonResident.InitalizedDataSize;
     }
     else
     {
-        FileCB->CommonFCBHeader.AllocationSize.QuadPart = 0;
-        FileCB->CommonFCBHeader.FileSize.QuadPart       = DataAttr->Resident.DataLength;
-        FileCB->CommonFCBHeader.ValidDataLength.QuadPart= DataAttr->Resident.DataLength;
+        FileContext->FCBHeader.AllocationSize.QuadPart = 0;
+        FileContext->FCBHeader.FileSize.QuadPart       = DataAttr->Resident.DataLength;
+        FileContext->FCBHeader.ValidDataLength.QuadPart= DataAttr->Resident.DataLength;
     }
 
 InitializeCacheMap:
     if (FileObject->PrivateCacheMap == NULL)
     {
-        PCC_FILE_SIZES CCFileSizes = (PCC_FILE_SIZES)(&FileCB->CommonFCBHeader.AllocationSize);
+        PCC_FILE_SIZES CCFileSizes = (PCC_FILE_SIZES)(&FileContext->FCBHeader.AllocationSize);
         CcInitializeCacheMap(FileObject,
                              CCFileSizes,
                              FALSE,
