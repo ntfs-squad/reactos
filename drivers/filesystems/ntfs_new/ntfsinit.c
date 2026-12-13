@@ -17,6 +17,8 @@
 #endif
 
 PDEVICE_OBJECT FileSystemDeviceObject;
+LIST_ENTRY MountedVolumes;
+ERESOURCE MountedVolumesResource;
 
 #define TAG_IRP_CTXT 'iftN'
 #define TAG_ATT_CTXT 'aftN'
@@ -47,10 +49,21 @@ DriverEntry(_In_ PDRIVER_OBJECT DriverObject,
                             0,
                             FALSE,
                             &FileSystemDeviceObject);
-    if (!NT_SUCCESS( Status )) {
+    if (!NT_SUCCESS(Status))
+    {
         DPRINT("NtfsDriverEntry: Failed with Status %X\n", Status);
         return Status;
     }
+
+    Status = ExInitializeResourceLite(&MountedVolumesResource);
+    if (!NT_SUCCESS(Status))
+    {
+        IoDeleteDevice(FileSystemDeviceObject);
+        FileSystemDeviceObject = NULL;
+        return Status;
+    }
+    InitializeListHead(&MountedVolumes);
+
     DriverObject->DriverUnload = NtfsUnload;
 
     DriverObject->MajorFunction[IRP_MJ_CREATE]                   = NtfsFsdCreate;

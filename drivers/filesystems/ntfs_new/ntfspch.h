@@ -44,6 +44,8 @@ typedef enum _TYPE_OF_OPEN {
 extern PDEVICE_OBJECT FileSystemDeviceObject;
 extern PDRIVER_OBJECT NtfsDriverObject;
 extern FAST_IO_DISPATCH FastIoDispatch;
+extern LIST_ENTRY MountedVolumes;
+extern ERESOURCE MountedVolumesResource;
 
 extern BOOLEAN gAllowExtChar8dot3;
 extern BOOLEAN gShowHiddenMetadataFiles;

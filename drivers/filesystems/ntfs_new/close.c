@@ -20,7 +20,7 @@
 #endif
 
 /* FUNCTIONS ****************************************************************/
-NTSTATUS
+VOID
 NtfsDestroyFileContextBlock(_In_ PIRP Irp)
 {
     PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
@@ -29,7 +29,7 @@ NtfsDestroyFileContextBlock(_In_ PIRP Irp)
     PAGED_CODE();
 
     if (!FileContext)
-        return STATUS_INVALID_PARAMETER;
+        return;
 
     if (FileObject->SectionObjectPointer == &FileContext->SectionObjectPointers)
         FileObject->SectionObjectPointer = NULL;
@@ -56,7 +56,6 @@ NtfsDestroyFileContextBlock(_In_ PIRP Irp)
         ExDeleteResourceLite(FCBHeader->Resource);
     FileObject->FsContext = NULL;
     ExFreePool(FileContext);
-    return STATUS_SUCCESS;
 }
 
 _Function_class_(IRP_MJ_CLEANUP)
@@ -102,24 +101,21 @@ NtfsFsdClose(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * Do any processing required and complete the IRP.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-close
      */
-    NTSTATUS Status;
-
     PAGED_CODE();
 
     if (VolumeDeviceObject == FileSystemDeviceObject)
     {
         DPRINT1("Closing global NTFS!\n");
-        Status = STATUS_SUCCESS;
         goto Done;
     }
 
-    Status = NtfsDestroyFileContextBlock(Irp);
+    NtfsDestroyFileContextBlock(Irp);
 
 Done:
-    Irp->IoStatus.Status = Status;
+    Irp->IoStatus.Status = STATUS_SUCCESS;
     Irp->IoStatus.Information = 0;
     IoCompleteRequest(Irp, IO_NO_INCREMENT);
-    return Status;
+    return STATUS_SUCCESS;
 }
 
 _Function_class_(IRP_MJ_SHUTDOWN)
@@ -134,10 +130,48 @@ NtfsFsdShutdown(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * Do any cleanup needed and return STATUS_SUCCESS.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-shutdown
      */
-    UNREFERENCED_PARAMETER(VolumeDeviceObject);
-
     PAGED_CODE();
-    DPRINT1("NtfsFsdShutdown() called, which is a STUB!\n");
+    if (VolumeDeviceObject != FileSystemDeviceObject)
+        goto Done;
+
+    FsRtlEnterFileSystem();
+    ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE);
+    for (PLIST_ENTRY Entry = MountedVolumes.Flink; Entry != &MountedVolumes; Entry = Entry->Flink)
+    {
+        PVolumeContextBlock VolumeCB = CONTAINING_RECORD(Entry, VolumeContextBlock, VolumeLinks);
+        ExAcquireResourceExclusiveLite(&VolumeCB->WriteResource, TRUE);
+
+        KEVENT Event;
+        IO_STATUS_BLOCK IoStatus;
+        KeInitializeEvent(&Event, NotificationEvent, FALSE);
+        PIRP ShutdownIrp = IoBuildSynchronousFsdRequest(IRP_MJ_SHUTDOWN,
+                                                        VolumeCB->StorageDevice,
+                                                        NULL,
+                                                        0,
+                                                        NULL,
+                                                        &Event,
+                                                        &IoStatus);
+        if (ShutdownIrp)
+        {
+            NTSTATUS Status = IoCallDriver(VolumeCB->StorageDevice, ShutdownIrp);
+            if (Status == STATUS_PENDING)
+            {
+                KeWaitForSingleObject(&Event, Executive, KernelMode, FALSE, NULL);
+                Status = IoStatus.Status;
+            }
+            if (!NT_SUCCESS(Status))
+                DPRINT("NTFS storage shutdown returned 0x%08lx\n", Status);
+        }
+
+        SetFlag(VolumeCB->Flags, NTFS_VCB_SHUTDOWN);
+        ExReleaseResourceLite(&VolumeCB->WriteResource);
+    }
+    ExReleaseResourceLite(&MountedVolumesResource);
+    IoUnregisterFileSystem(VolumeDeviceObject);
+    IoDeleteDevice(VolumeDeviceObject);
+    FsRtlExitFileSystem();
+
+Done:
     Irp->IoStatus.Status = STATUS_SUCCESS;
     Irp->IoStatus.Information = 0;
     IoCompleteRequest(Irp, IO_NO_INCREMENT);
@@ -151,6 +185,7 @@ NtfsUnload(_In_ _Unreferenced_parameter_ PDRIVER_OBJECT DriverObject)
 {
     UNREFERENCED_PARAMETER(DriverObject);
 
+    ExDeleteResourceLite(&MountedVolumesResource);
     ObDereferenceObject(FileSystemDeviceObject);
     FileSystemDeviceObject = NULL;
 }

@@ -299,8 +299,7 @@ NtfsFsdQueryVolumeInformation(_In_    PDEVICE_OBJECT VolumeDeviceObject,
 _Requires_lock_held_(_Global_critical_region_)
 NTSTATUS
 NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
-                IN PVPB Vpb,
-                IN PDEVICE_OBJECT FsDeviceObject);
+                IN PVPB Vpb);
 
 _Function_class_(IRP_MJ_SET_VOLUME_INFORMATION)
 _Function_class_(DRIVER_DISPATCH)

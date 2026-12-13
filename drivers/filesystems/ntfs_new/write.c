@@ -51,12 +51,20 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         ByteOffset.LowPart = FILE_WRITE_TO_END_OF_FILE;
     }
 
-    Status = NtfsFileRecordWriteFileData(FileRec,
-                                         RequestedType,
-                                         RequestedStream,
-                                         Buffer,
-                                         &Length,
-                                         &ByteOffset);
+    FsRtlEnterFileSystem();
+    ExAcquireResourceSharedLite(&VolumeCB->WriteResource, TRUE);
+    if (FlagOn(VolumeCB->Flags, NTFS_VCB_SHUTDOWN))
+        Status = STATUS_TOO_LATE;
+    else
+        Status = NtfsFileRecordWriteFileData(FileRec,
+                                             RequestedType,
+                                             RequestedStream,
+                                             Buffer,
+                                             &Length,
+                                             &ByteOffset);
+    ExReleaseResourceLite(&VolumeCB->WriteResource);
+    FsRtlExitFileSystem();
+
     if (!NT_SUCCESS(Status))
         goto Done;
 

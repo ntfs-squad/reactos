@@ -322,23 +322,21 @@ Done:
 _Requires_lock_held_(_Global_critical_region_)
 NTSTATUS
 NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
-                IN PVPB Vpb,
-                IN PDEVICE_OBJECT FsDeviceObject)
+                IN PVPB Vpb)
 {
     NTSTATUS Status;
-    PDEVICE_OBJECT FSDeviceObject;
-    PVolumeContextBlock VolCB;
-    PNtfsVolume DiskVolume;
-    NtfsDevice Device;
-    NtfsConfiguration Configuration;
+
+    PAGED_CODE();
 
     // Set up NTFS library to use disk routines.
+    NtfsDevice Device;
     Status = NtfsDiskInitializeKm(TargetDeviceObject,
                                   &Device);
     if (!NT_SUCCESS(Status))
         return Status;
 
     // Populate NTFS configuration settings
+    NtfsConfiguration Configuration;
     Configuration.IsReadOnly = FALSE; // TODO: add reg key to set NTFS FSD to readonly
     Configuration.MftZoneReservation = gMftZoneReservation;
     Configuration.ShowHiddenMetadataFiles = gShowHiddenMetadataFiles;
@@ -351,6 +349,7 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
      * STATUS_LOG_BLOCK_VERSION and set configuration to readonly. Do not exit
      * on this failure. Continue to open the volume as readonly.
      */
+    PNtfsVolume DiskVolume;
     Status = NtfsProbePartition(&Device,
                                 &Configuration,
                                 &DiskVolume,
@@ -358,44 +357,39 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
     if (!NT_SUCCESS(Status) && Status != STATUS_LOG_BLOCK_VERSION)
         return Status;
 
-    // Create file system device object.
+    // Create the file system device object.
+    PDEVICE_OBJECT FsDeviceObject;
     Status = IoCreateDevice(NtfsDriverObject,
                             sizeof(VolumeContextBlock),
                             NULL,
                             FILE_DEVICE_DISK_FILE_SYSTEM,
                             0,
                             FALSE,
-                            &FSDeviceObject);
+                            &FsDeviceObject);
     if (!NT_SUCCESS(Status))
     {
         NtfsVolumeDestroy(DiskVolume);
         return Status;
     }
 
-    // Set up FastIo dispatch table for this volume
-    FSDeviceObject->DriverObject->FastIoDispatch = &FastIoDispatch;
-
-    // Initialize Volume Context Block VolCB.
-    VolCB = (PVolumeContextBlock)FSDeviceObject->DeviceExtension;
-    RtlZeroMemory(VolCB, sizeof(VolumeContextBlock));
-
+    PVolumeContextBlock VolCB = FsDeviceObject->DeviceExtension;
     VolCB->DiskVolume = DiskVolume;
     VolCB->StorageDevice = TargetDeviceObject;
-    FSDeviceObject->StackSize = VolCB->StorageDevice->StackSize + 1;
+    FsDeviceObject->StackSize = TargetDeviceObject->StackSize + 1;
 
-    // Create file stream object.
-    KIRQL OldIrql;
-    IoAcquireVpbSpinLock(&OldIrql);
-    PVPB MountVpb = TargetDeviceObject->Vpb;
-    PDEVICE_OBJECT PreviousDeviceObject = MountVpb->DeviceObject;
-    PDEVICE_OBJECT PreviousRealDevice = MountVpb->RealDevice;
-    FSDeviceObject->Vpb = MountVpb;
-    MountVpb->DeviceObject = FSDeviceObject;
-    MountVpb->RealDevice = TargetDeviceObject;
-    IoReleaseVpbSpinLock(OldIrql);
+    Status = ExInitializeResourceLite(&VolCB->WriteResource);
+    if (!NT_SUCCESS(Status))
+    {
+        NtfsVolumeDestroy(DiskVolume);
+        IoDeleteDevice(FsDeviceObject);
+        return Status;
+    }
+
+    // Create the file stream object.
+    PFILE_OBJECT StreamFileObject = NULL;
     _SEH2_TRY
     {
-        VolCB->StreamFileObject = IoCreateStreamFileObject(NULL, VolCB->StorageDevice);
+        StreamFileObject = IoCreateStreamFileObjectLite(NULL, FsDeviceObject);
     }
     _SEH2_EXCEPT(EXCEPTION_EXECUTE_HANDLER)
     {
@@ -404,30 +398,41 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
     _SEH2_END;
     if (!NT_SUCCESS(Status))
     {
-        IoAcquireVpbSpinLock(&OldIrql);
-        MountVpb->DeviceObject = PreviousDeviceObject;
-        MountVpb->RealDevice = PreviousRealDevice;
-        FSDeviceObject->Vpb = NULL;
-        IoReleaseVpbSpinLock(OldIrql);
-
-        IoDeleteDevice(FSDeviceObject);
+        ExDeleteResourceLite(&VolCB->WriteResource);
         NtfsVolumeDestroy(DiskVolume);
+        IoDeleteDevice(FsDeviceObject);
         return Status;
     }
 
     // Get serial number.
-    FSDeviceObject->Vpb->SerialNumber = NtfsVolumeGetSerialNumber(DiskVolume);
+    Vpb->SerialNumber = NtfsVolumeGetSerialNumber(DiskVolume);
 
     // Get volume label.
     Status = NtfsVolumeGetVolumeLabel(DiskVolume,
-                                      FSDeviceObject->Vpb->VolumeLabel,
-                                      &FSDeviceObject->Vpb->VolumeLabelLength);
+                                      Vpb->VolumeLabel,
+                                      &Vpb->VolumeLabelLength);
+    if (!NT_SUCCESS(Status))
+        Vpb->VolumeLabelLength = 0;
 
-    /* Tell IO manager we are done initializing and mount volume.
-     * Do not set DO_BUFFERED_IO or DO_DIRECT_IO as FS; leave to I/O manager/CC
+    // Link the VPB and the volume device.
+    KIRQL OldIrql;
+    IoAcquireVpbSpinLock(&OldIrql);
+    FsDeviceObject->Vpb = Vpb;
+    Vpb->DeviceObject = FsDeviceObject;
+    IoReleaseVpbSpinLock(OldIrql);
+
+    /* Tell IO manager we are done initializing.
+     * Do not set DO_BUFFERED_IO or DO_DIRECT_IO as FS; leave to I/O manager/CC.
      */
-    FSDeviceObject->Flags &= ~DO_DEVICE_INITIALIZING;
-    VolCB->StorageDevice->Vpb->Flags |= VPB_MOUNTED;
-    FsRtlNotifyVolumeEvent(VolCB->StreamFileObject, FSRTL_VOLUME_MOUNT);
+    ClearFlag(FsDeviceObject->Flags, DO_DEVICE_INITIALIZING);
+
+    // Add ourselves to the list of mounted volumes.
+    ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE);
+    InsertTailList(&MountedVolumes, &VolCB->VolumeLinks);
+    ExReleaseResourceLite(&MountedVolumesResource);
+
+    // Mount the volume.
+    FsRtlNotifyVolumeEvent(StreamFileObject, FSRTL_VOLUME_MOUNT);
+    ObDereferenceObject(StreamFileObject);
     return STATUS_SUCCESS;
 }

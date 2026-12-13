@@ -56,8 +56,7 @@ NtfsFsdFileSystemControl(
         break;
     case IRP_MN_MOUNT_VOLUME:
         Status = NtfsMountVolume(IrpSp->Parameters.MountVolume.DeviceObject,
-                                 IrpSp->Parameters.MountVolume.Vpb,
-                                 IrpSp->DeviceObject);
+                                 IrpSp->Parameters.MountVolume.Vpb);
         break;
     case IRP_MN_VERIFY_VOLUME:
         __debugbreak();

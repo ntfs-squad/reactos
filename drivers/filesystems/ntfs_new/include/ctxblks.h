@@ -35,11 +35,16 @@ typedef NtfsVolume* PNtfsVolume;
 typedef struct NtfsFileRecord NtfsFileRecord;
 typedef NtfsFileRecord* PNtfsFileRecord;
 
+/* Volume context block flags */
+#define NTFS_VCB_SHUTDOWN 1
+
 typedef struct _VolumeContextBlock
 {
+    LIST_ENTRY VolumeLinks;
     PNtfsVolume DiskVolume;
     PDEVICE_OBJECT StorageDevice;
-    PFILE_OBJECT StreamFileObject;
+    ERESOURCE WriteResource;
+    ULONG Flags;
 } VolumeContextBlock, *PVolumeContextBlock;
 
 typedef struct _SCB
@@ -78,5 +83,5 @@ typedef struct _FileContextBlockEx
 C_ASSERT(FIELD_OFFSET(FileContextBlock, FCBHeader) == 0);
 C_ASSERT(FIELD_OFFSET(FileContextBlockEx, FileContext) == 0);
 
-NTSTATUS
+VOID
 NtfsDestroyFileContextBlock(_In_ PIRP Irp);
