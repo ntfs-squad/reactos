@@ -65,18 +65,19 @@ C_ASSERT(sizeof(BootSector) == 0x200);
 /* NTFS file record numbers */
 enum FileRecordNumbers
 {
-    _MFT     = 0,
-    _MFTMirr = 1,
-    _LogFile = 2,
-    _Volume  = 3,
-    _AttrDef = 4,
-    _Root    = 5,
-    _Bitmap  = 6,
-    _Boot    = 7,
-    _BadClus = 8,
-    _Secure  = 9,
-    _UpCase  = 10,
-    _Extend  = 11,
+    _MFT         = 0,
+    _MFTMirr     = 1,
+    _LogFile     = 2,
+    _Volume      = 3,
+    _AttrDef     = 4,
+    _Root        = 5,
+    _Bitmap      = 6,
+    _Boot        = 7,
+    _BadClus     = 8,
+    _Secure      = 9,
+    _UpCase      = 10,
+    _Extend      = 11,
+    _ReservedMax = 15,
 };
 
 /* File record flags */

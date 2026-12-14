@@ -15,10 +15,13 @@ FileRecord::Directory::FindNextFile(
     _Outptr_ PFileNameEx* Name,
     _Outptr_result_maybenull_ PFileNameEx* ShortName)
 {
-#define IsEligibleForEnumeration(_FileNameFilter, _Key)        \
-    (!(_Key->Flags & DIR_KEY_8DOT3)                            \
-    && ((GetFRNFromFileRef(FileRef(_Key)) > 26)                \
-        || DiskVolume->Configuration.ShowHiddenMetadataFiles)  \
+    // Hide metadata files in reserved file records 0-15 and entries in $Extend.
+#define IsEligibleForEnumeration(_FileNameFilter, _Key)                          \
+    (!(_Key)->IsLastEntry()                                                      \
+    && !((_Key)->Flags & DIR_KEY_8DOT3)                                          \
+    && ((GetFRNFromFileRef(FileRef(_Key)) > _ReservedMax                        \
+        && GetFRNFromFileRef(GetFileName(_Key)->ParentFileReference) != _Extend) \
+        || DiskVolume->Configuration.ShowHiddenMetadataFiles)                    \
     && DoesFileNameMatch(_FileNameFilter, _Key))
 
     if (!ShortNamesMarked)
