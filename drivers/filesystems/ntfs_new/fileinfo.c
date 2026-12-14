@@ -248,7 +248,7 @@ GetFileBothDirectoryInformation(_In_    PIO_STACK_LOCATION IrpSp,
         !ContainsWildcard(FileNameFilter))
         ReturnSingleEntry = TRUE;
 
-    ExEnterCriticalRegionAndAcquireResourceExclusive(&FileCB->FileContext.MainResource);
+    ExEnterCriticalRegionAndAcquireResourceExclusive(&FileCB->FileContext.MainResource); {
     for (;;)
     {
         PFileNameEx Name, ShortName;
@@ -301,7 +301,7 @@ GetFileBothDirectoryInformation(_In_    PIO_STACK_LOCATION IrpSp,
         if (Status == STATUS_NO_MORE_FILES)
             Status = STATUS_SUCCESS;
     }
-    ExReleaseResourceAndLeaveCriticalRegion(&FileCB->FileContext.MainResource);
+    } ExReleaseResourceAndLeaveCriticalRegion(&FileCB->FileContext.MainResource);
     return Status;
 }
 

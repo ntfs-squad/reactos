@@ -83,7 +83,7 @@ DriverEntry(_In_ PDRIVER_OBJECT DriverObject,
     DriverObject->MajorFunction[IRP_MJ_LOCK_CONTROL]             = NtfsFsdLockControl;
     DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL]           = NtfsFsdDeviceControl;
     DriverObject->MajorFunction[IRP_MJ_SHUTDOWN]                 = NtfsFsdShutdown;
-    //DriverObject->MajorFunction[IRP_MJ_PNP]                      = NtfsFsdPnp;
+    DriverObject->MajorFunction[IRP_MJ_PNP]                      = NtfsFsdPnp;
 
     // Do not set DO_DIRECT_IO/DO_BUFFERED_IO flags on the FS control device
     // The I/O manager and Cache Manager will decide buffering for file I/O
@@ -127,9 +127,9 @@ NtfsFsdLockControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * Handles lock and unlock requests.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-lock-control
      */
+    PAGED_CODE();
     UNREFERENCED_PARAMETER(VolumeDeviceObject);
 
-    PAGED_CODE();
     DPRINT1("NtfsFsdLockControl() called, which is a STUB!\n");
     Irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
     Irp->IoStatus.Information = 0;
@@ -146,27 +146,32 @@ NtfsFsdDeviceControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 {
     /* Overview:
      * Determine if volume is open.
-     * If it is, pass the IRP to the appropriate storage driver.
+     * If it is, forward the IRP to the appropriate storage driver.
      * If not, fail the IRP.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-device-control
      */
-
+    NTSTATUS Status;
     const PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
 
     if (VolumeDeviceObject == FileSystemDeviceObject
         || GetNodeTypeCode(FileObject) != NTC_FILE)
     {
-        Irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
-        Irp->IoStatus.Information = 0;
-        IoCompleteRequest(Irp, IO_NO_INCREMENT);
-        return STATUS_INVALID_DEVICE_REQUEST;
+        Status = STATUS_INVALID_DEVICE_REQUEST;
+        goto Fail;
     }
 
     PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        goto Fail;
+
+    // Forward the IRP to the next driver
     IoSkipCurrentIrpStackLocation(Irp);
-
-    /* Lower driver will complete - we don't have to */
-    // IrpContext->Flags &= ~IRPCONTEXT_COMPLETE;
-
     return IoCallDriver(VolumeCB->StorageDevice, Irp);
+
+Fail:
+    Irp->IoStatus.Status = Status;
+    Irp->IoStatus.Information = 0;
+    IoCompleteRequest(Irp, IO_NO_INCREMENT);
+    return Status;
 }

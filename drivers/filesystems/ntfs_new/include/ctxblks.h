@@ -28,6 +28,9 @@
         (PFileContextBlock)GetFsContext(_FileObject) : NULL)
 #define GetFileContextBlockEx(_FileObject) \
     (GetNodeTypeCode(_FileObject) == NTC_FILE_EX ? (PFileContextBlockEx)GetFsContext(_FileObject) : NULL)
+#define VerifyVolumeContextBlock(_Vcb) \
+    ((_Vcb) ? (FlagOn((_Vcb)->Flags, NTFS_VCB_DISMOUNTED) ? STATUS_VOLUME_DISMOUNTED : STATUS_SUCCESS) \
+            : STATUS_INVALID_DEVICE_REQUEST)
 
 typedef struct NtfsVolume NtfsVolume;
 typedef NtfsVolume* PNtfsVolume;
@@ -36,15 +39,20 @@ typedef struct NtfsFileRecord NtfsFileRecord;
 typedef NtfsFileRecord* PNtfsFileRecord;
 
 /* Volume context block flags */
-#define NTFS_VCB_SHUTDOWN 1
+#define NTFS_VCB_SHUTDOWN   1
+#define NTFS_VCB_DISMOUNTED 2
 
 typedef struct _VolumeContextBlock
 {
     LIST_ENTRY VolumeLinks;
     PNtfsVolume DiskVolume;
+    PDEVICE_OBJECT VolumeDeviceObject;
     PDEVICE_OBJECT StorageDevice;
     ERESOURCE WriteResource;
     ULONG Flags;
+    LONG OpenFileCount;
+    PVPB SwapVpb;
+    PFILE_OBJECT StreamFileObject;
 } VolumeContextBlock, *PVolumeContextBlock;
 
 typedef struct _SCB
@@ -84,4 +92,10 @@ C_ASSERT(FIELD_OFFSET(FileContextBlock, FCBHeader) == 0);
 C_ASSERT(FIELD_OFFSET(FileContextBlockEx, FileContext) == 0);
 
 VOID
-NtfsDestroyFileContextBlock(_In_ PIRP Irp);
+NtfsReleaseFileContext(_In_ PIRP Irp);
+
+VOID
+NtfsTryReleaseVolumeContext(_In_ PVolumeContextBlock VolumeCB);
+
+VOID
+NtfsPruneMountedVolumes();

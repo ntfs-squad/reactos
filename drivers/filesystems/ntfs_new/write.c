@@ -51,8 +51,10 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         ByteOffset.LowPart = FILE_WRITE_TO_END_OF_FILE;
     }
 
-    FsRtlEnterFileSystem();
-    ExAcquireResourceSharedLite(&VolumeCB->WriteResource, TRUE);
+    ExEnterCriticalRegionAndAcquireResourceShared(&VolumeCB->WriteResource); {
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        goto Unlock;
     if (FlagOn(VolumeCB->Flags, NTFS_VCB_SHUTDOWN))
         Status = STATUS_TOO_LATE;
     else
@@ -62,9 +64,8 @@ NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                                              Buffer,
                                              &Length,
                                              &ByteOffset);
-    ExReleaseResourceLite(&VolumeCB->WriteResource);
-    FsRtlExitFileSystem();
-
+Unlock: ;
+    } ExReleaseResourceAndLeaveCriticalRegion(&VolumeCB->WriteResource);
     if (!NT_SUCCESS(Status))
         goto Done;
 

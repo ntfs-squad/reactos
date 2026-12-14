@@ -56,7 +56,6 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         goto Done;
     }
 
-    PVolumeContextBlock VolCB = VolumeDeviceObject->DeviceExtension;
     const BOOLEAN IsVolume = FileObject->FileName.Length == 0 && FileObject->RelatedFileObject == NULL;
     const SIZE_T ContextSize = IsVolume ? sizeof(FileContextBlock) : sizeof(FileContextBlockEx);
     PFileContextBlock FileContext = ExAllocatePoolZero(NonPagedPool, ContextSize, TAG_NTFS);
@@ -88,8 +87,27 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
     ExInitializeFastMutex(&FileContext->HeaderMutex);
     FsRtlSetupAdvancedHeader(&FileContext->FCBHeader, &FileContext->HeaderMutex);
+
+    /* Find the volume context block.
+     * Creation is rejected if the volume is dismounted.
+     */
+    PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
+    ExEnterCriticalRegionAndAcquireResourceShared(&MountedVolumesResource); {
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (NT_SUCCESS(Status))
+        InterlockedIncrement(&VolumeCB->OpenFileCount);
+    } ExReleaseResourceAndLeaveCriticalRegion(&MountedVolumesResource);
+    if (!NT_SUCCESS(Status))
+    {
+        ExDeleteResourceLite(&FileContext->PagingIoResource);
+        ExDeleteResourceLite(&FileContext->MainResource);
+        ExFreePool(FileContext);
+        goto Done;
+    }
+
     FileObject->FsContext = FileContext;
     FileObject->SectionObjectPointer = &FileContext->SectionObjectPointers;
+    FileObject->Vpb = VolumeDeviceObject->Vpb;
 
     if (IsVolume)
     {
@@ -103,7 +121,7 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
             goto Done;
 
         LARGE_INTEGER VolumeSize;
-        VolumeSize.QuadPart = NtfsVolumeGetSize(VolCB->DiskVolume);
+        VolumeSize.QuadPart = NtfsVolumeGetSize(VolumeCB->DiskVolume);
         FileContext->FCBHeader.IsFastIoPossible = FastIoIsNotPossible;
         FileContext->FCBHeader.AllocationSize = VolumeSize;
         FileContext->FCBHeader.FileSize = VolumeSize;
@@ -120,7 +138,7 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     BOOLEAN PerformAccessChecks = (Irp->RequestorMode == UserMode) ||
                                   (IrpSp->Flags & SL_FORCE_ACCESS_CHECK);
 #endif
-    Status = NtfsVolumeGetFileRecordFromQuery(VolCB->DiskVolume,
+    Status = NtfsVolumeGetFileRecordFromQuery(VolumeCB->DiskVolume,
                                               FileObject->FileName.Buffer,
                                               &FileCB->FileRec,
                                               &FileCB->RequestedType,
@@ -266,7 +284,7 @@ InitializeCacheMap:
 
 Done:
     if (!NT_SUCCESS(Status))
-        NtfsDestroyFileContextBlock(Irp);
+        NtfsReleaseFileContext(Irp);
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = Information;
     IoCompleteRequest(Irp, IO_DISK_INCREMENT);

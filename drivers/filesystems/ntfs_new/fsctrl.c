@@ -11,6 +11,7 @@
 /* GLOBALS *****************************************************************/
 
 #ifdef ALLOC_PRAGMA
+#pragma alloc_text(PAGE, NtfsFsdFileSystemControl)
 #pragma alloc_text(PAGE, NtfsFsdFlushBuffers)
 #endif
 
@@ -35,11 +36,11 @@ NtfsFsdFileSystemControl(
     NTSTATUS Status;
     BOOLEAN TopLevel;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    PAGED_CODE();
 
     UNREFERENCED_PARAMETER(VolumeDeviceObject);
 
-    PAGED_CODE();
-    FsRtlEnterFileSystem();
+    FsRtlEnterFileSystem(); {
     TopLevel = IsIrpTopLevel(Irp);
 
     /* TODO: Handle exceptions raised during mount. */
@@ -69,7 +70,7 @@ NtfsFsdFileSystemControl(
     }
     if (TopLevel)
         IoSetTopLevelIrp(NULL);
-    FsRtlExitFileSystem();
+    } FsRtlExitFileSystem();
 
     Irp->IoStatus.Status = Status;
     Irp->IoStatus.Information = 0;

@@ -11,6 +11,14 @@
 extern NPAGED_LOOKASIDE_LIST FileCBLookasideList;
 //TODO:
 
+/* GLOBALS *****************************************************************/
+#ifdef ALLOC_PRAGMA
+#pragma alloc_text(PAGE, NtfsFsdQueryVolumeInformation)
+#pragma alloc_text(PAGE, NtfsFsdSetVolumeInformation)
+// NtfsMountVolume cannot live in PAGE because of IoAcquireVpbSpinLock()
+#endif
+
+/* FUNCTIONS ****************************************************************/
 static
 NTSTATUS
 NtfsGetVolumeInformation(PDEVICE_OBJECT DeviceObject,
@@ -19,17 +27,21 @@ NtfsGetVolumeInformation(PDEVICE_OBJECT DeviceObject,
 {
     NTSTATUS Status;
     const ULONG VolumeInfoSize = FIELD_OFFSET(FILE_FS_VOLUME_INFORMATION, VolumeLabel);
+    PVolumeContextBlock VolumeCB = DeviceObject->DeviceExtension;
+
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        return Status;
 
     if (*Length < sizeof(FILE_FS_VOLUME_INFORMATION))
         return STATUS_INFO_LENGTH_MISMATCH;
 
     ULONG LabelLength = DeviceObject->Vpb->VolumeLabelLength;
     ULONG BytesToCopy = min(LabelLength, *Length - VolumeInfoSize);
-    PVolumeContextBlock VolCB = DeviceObject->DeviceExtension;
     RtlZeroMemory(Buffer, VolumeInfoSize);
     PNtfsFileRecord VolumeFile;
 
-    Status = NtfsVolumeGetFileRecord(VolCB->DiskVolume, _Volume, &VolumeFile);
+    Status = NtfsVolumeGetFileRecord(VolumeCB->DiskVolume, _Volume, &VolumeFile);
     if (!NT_SUCCESS(Status))
         goto Done;
 
@@ -60,14 +72,21 @@ NtfsGetSizeInfo(PDEVICE_OBJECT DeviceObject,
                 PFILE_FS_SIZE_INFORMATION Buffer,
                 PULONG Length)
 {
+    NTSTATUS Status;
+    PVolumeContextBlock VolumeCB = DeviceObject->DeviceExtension;
+
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
     if (*Length < sizeof(FILE_FS_SIZE_INFORMATION))
         return STATUS_BUFFER_OVERFLOW;
 
-    PNtfsVolume DiskVolume = ((PVolumeContextBlock)(DeviceObject->DeviceExtension))->DiskVolume;
+    PNtfsVolume DiskVolume = VolumeCB->DiskVolume;
     if (!DiskVolume)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    NTSTATUS Status = NtfsVolumeGetFreeClusters(DiskVolume, &Buffer->AvailableAllocationUnits);
+    Status = NtfsVolumeGetFreeClusters(DiskVolume, &Buffer->AvailableAllocationUnits);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -86,21 +105,24 @@ NtfsGetAttributeInfo(PDEVICE_OBJECT VolumeDeviceObject,
 {
     NTSTATUS Status;
     size_t BytesToWrite;
+    PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
+
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        return Status;
 
     if (!gShowVersionInfo)
         goto Fallback;
 
-    PVolumeContextBlock VolCB = VolumeDeviceObject->DeviceExtension;
-    PNtfsVolume DiskVolume = VolCB->DiskVolume;
     UNICODE_STRING NTFSVer;
     NtfsVersion Version;
-    NtfsVolumeGetVersion(DiskVolume, &Version);
+    NtfsVolumeGetVersion(VolumeCB->DiskVolume, &Version);
 
     // ShowVersionInfo doesn't account for versions with 2+ digits
     if (Version.MajorVersion > 9 || Version.MinorVersion > 9)
         goto Fallback;
 
-    if (NtfsVolumeIsReadOnly(DiskVolume))
+    if (NtfsVolumeIsReadOnly(VolumeCB->DiskVolume))
     {
         // Report "NTFS x.x"
         const UNICODE_STRING Format = RTL_CONSTANT_STRING(L"NTFS %c.%c");
@@ -125,7 +147,7 @@ NtfsGetAttributeInfo(PDEVICE_OBJECT VolumeDeviceObject,
         const UNICODE_STRING Format = RTL_CONSTANT_STRING(L"NTFS %c.%c, Client %c.%c");
         const ULONG FsNameSize = Format.Length - (4 * sizeof(WCHAR));
         NtfsLfsClientVersion LfsClientVersion;
-        Status = NtfsVolumeGetLfsClientVersion(DiskVolume, &LfsClientVersion);
+        Status = NtfsVolumeGetLfsClientVersion(VolumeCB->DiskVolume, &LfsClientVersion);
         if (!NT_SUCCESS(Status))
             goto Fallback;
         BytesToWrite = FIELD_OFFSET(FILE_FS_ATTRIBUTE_INFORMATION, FileSystemName) + FsNameSize;
@@ -166,7 +188,7 @@ Complete:
                                    | FILE_UNICODE_ON_DISK
                                    | FILE_NAMED_STREAMS;
 
-    if (NtfsVolumeIsReadOnly(DiskVolume))
+    if (NtfsVolumeIsReadOnly(VolumeCB->DiskVolume))
         Buffer->FileSystemAttributes |= FILE_READ_ONLY_VOLUME;
 
     Buffer->MaximumComponentNameLength = 255;
@@ -208,14 +230,6 @@ NtfsSetVolumeLabel(_In_ PDEVICE_OBJECT DeviceObject,
     return STATUS_NOT_IMPLEMENTED;
 }
 
-/* GLOBALS *****************************************************************/
-#ifdef ALLOC_PRAGMA
-#pragma alloc_text(PAGE, NtfsFsdQueryVolumeInformation)
-#pragma alloc_text(PAGE, NtfsFsdSetVolumeInformation)
-#pragma alloc_text(PAGE, NtfsMountVolume)
-#endif
-
-/* FUNCTIONS ****************************************************************/
 _Function_class_(IRP_MJ_QUERY_VOLUME_INFORMATION)
 _Function_class_(DRIVER_DISPATCH)
 NTSTATUS
@@ -230,11 +244,11 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     NTSTATUS Status;
     ULONG Information = 0;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
-    FS_INFORMATION_CLASS FSInfoRequest = IrpSp->Parameters.QueryVolume.FsInformationClass;
+    FS_INFORMATION_CLASS FsInfoRequest = IrpSp->Parameters.QueryVolume.FsInformationClass;
     PVOID SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
     ULONG BufferLength = IrpSp->Parameters.QueryVolume.Length;
 
-    switch (FSInfoRequest)
+    switch (FsInfoRequest)
     {
     case FileFsVolumeInformation:
         Status = NtfsGetVolumeInformation(VolumeDeviceObject,
@@ -258,7 +272,7 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     case FileFsObjectIdInformation:
     // case FileFsSectorSizeInformation:  // Windows 7+
     default:
-        DPRINT1("Unhandled File System Information Request %d!\n", FSInfoRequest);
+        DPRINT1("Unhandled File System Information Request %d!\n", FsInfoRequest);
         Status = STATUS_NOT_IMPLEMENTED;
         break;
     }
@@ -325,8 +339,12 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
                 IN PVPB Vpb)
 {
     NTSTATUS Status;
-
     PAGED_CODE();
+
+    /* A failed create can drop the last VPB reference without firing a close IRP.
+     * Release these orphaned mounted volumes.
+     */
+    NtfsPruneMountedVolumes();
 
     // Set up NTFS library to use disk routines.
     NtfsDevice Device;
@@ -345,7 +363,7 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
     /* Check if we're really NTFS. It's OK if we're not. We're a boot driver,
      * NT will try every possible filesystem.
      *
-     * If the client version is not compatible with our Ntfslib, it will return
+     * If the client version is not compatible with untfslib, it will return
      * STATUS_LOG_BLOCK_VERSION and set configuration to readonly. Do not exit
      * on this failure. Continue to open the volume as readonly.
      */
@@ -372,18 +390,31 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
         return Status;
     }
 
-    PVolumeContextBlock VolCB = FsDeviceObject->DeviceExtension;
-    VolCB->DiskVolume = DiskVolume;
-    VolCB->StorageDevice = TargetDeviceObject;
+    PVolumeContextBlock VolumeCB = FsDeviceObject->DeviceExtension;
+    VolumeCB->DiskVolume = DiskVolume;
+    VolumeCB->VolumeDeviceObject = FsDeviceObject;
+    VolumeCB->StorageDevice = TargetDeviceObject;
     FsDeviceObject->StackSize = TargetDeviceObject->StackSize + 1;
 
-    Status = ExInitializeResourceLite(&VolCB->WriteResource);
+    Status = ExInitializeResourceLite(&VolumeCB->WriteResource);
     if (!NT_SUCCESS(Status))
     {
         NtfsVolumeDestroy(DiskVolume);
         IoDeleteDevice(FsDeviceObject);
         return Status;
     }
+
+    /* Allocate a swap Vpb so suddenly removed PnP volumes can immediately
+     * dismount without waiting for all open file objects to close.
+     */
+    VolumeCB->SwapVpb = ExAllocatePoolZero(NonPagedPool, sizeof(VPB), TAG_NTFS);
+    if (!VolumeCB->SwapVpb)
+    {
+        Status = STATUS_INSUFFICIENT_RESOURCES;
+        goto Failed;
+    }
+    VolumeCB->SwapVpb->Type = IO_TYPE_VPB;
+    VolumeCB->SwapVpb->Size = sizeof(VPB);
 
     // Create the file stream object.
     PFILE_OBJECT StreamFileObject = NULL;
@@ -397,12 +428,11 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
     }
     _SEH2_END;
     if (!NT_SUCCESS(Status))
-    {
-        ExDeleteResourceLite(&VolCB->WriteResource);
-        NtfsVolumeDestroy(DiskVolume);
-        IoDeleteDevice(FsDeviceObject);
-        return Status;
-    }
+        goto Failed;
+
+    VolumeCB->StreamFileObject = StreamFileObject;
+    // VolumeCB->StreamFileObject gets dereferenced on PnP removal.
+    ObReferenceObject(VolumeCB->StreamFileObject);
 
     // Get serial number.
     Vpb->SerialNumber = NtfsVolumeGetSerialNumber(DiskVolume);
@@ -416,23 +446,37 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
 
     // Link the VPB and the volume device.
     KIRQL OldIrql;
-    IoAcquireVpbSpinLock(&OldIrql);
+    IoAcquireVpbSpinLock(&OldIrql); {
     FsDeviceObject->Vpb = Vpb;
     Vpb->DeviceObject = FsDeviceObject;
-    IoReleaseVpbSpinLock(OldIrql);
+    } IoReleaseVpbSpinLock(OldIrql);
+
+    // Add ourselves to the list of mounted volumes.
+    ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE); {
+    InsertTailList(&MountedVolumes, &VolumeCB->VolumeLinks);
+    } ExReleaseResourceLite(&MountedVolumesResource);
 
     /* Tell IO manager we are done initializing.
      * Do not set DO_BUFFERED_IO or DO_DIRECT_IO as FS; leave to I/O manager/CC.
      */
     ClearFlag(FsDeviceObject->Flags, DO_DEVICE_INITIALIZING);
 
-    // Add ourselves to the list of mounted volumes.
-    ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE);
-    InsertTailList(&MountedVolumes, &VolCB->VolumeLinks);
-    ExReleaseResourceLite(&MountedVolumesResource);
-
     // Mount the volume.
     FsRtlNotifyVolumeEvent(StreamFileObject, FSRTL_VOLUME_MOUNT);
+    /* This dereferences the first reference initialized by the
+     * IoCreateStreamFileObjectLite call to create StreamFileObject.
+     *
+     * The VolumeCB->StreamFileObject reference is still live, and will be
+     * dereferenced on PnP removal.
+     */
     ObDereferenceObject(StreamFileObject);
     return STATUS_SUCCESS;
+
+Failed:
+    if (VolumeCB->SwapVpb)
+        ExFreePool(VolumeCB->SwapVpb);
+    ExDeleteResourceLite(&VolumeCB->WriteResource);
+    NtfsVolumeDestroy(DiskVolume);
+    IoDeleteDevice(FsDeviceObject);
+    return Status;
 }

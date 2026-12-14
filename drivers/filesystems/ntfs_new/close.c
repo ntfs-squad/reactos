@@ -12,7 +12,9 @@
 /* GLOBALS *****************************************************************/
 
 #ifdef ALLOC_PRAGMA
-#pragma alloc_text(PAGE, NtfsDestroyFileContextBlock)
+#pragma alloc_text(PAGE, NtfsReleaseFileContext)
+// NtfsTryReleaseVolumeContext cannot live in PAGE because of IoAcquireVpbSpinLock()
+#pragma alloc_text(PAGE, NtfsPruneMountedVolumes)
 #pragma alloc_text(PAGE, NtfsFsdCleanup)
 #pragma alloc_text(PAGE, NtfsFsdClose)
 #pragma alloc_text(PAGE, NtfsFsdShutdown)
@@ -21,41 +23,115 @@
 
 /* FUNCTIONS ****************************************************************/
 VOID
-NtfsDestroyFileContextBlock(_In_ PIRP Irp)
+NtfsReleaseFileContext(_In_ PIRP Irp)
 {
-    PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
+    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    PDEVICE_OBJECT VolumeDeviceObject = IrpSp->DeviceObject;
+    PFILE_OBJECT FileObject = IrpSp->FileObject;
+    PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
     PFileContextBlock FileContext = GetFileContextBlock(FileObject);
-
     PAGED_CODE();
 
-    if (!FileContext)
+    if (!VolumeCB || !FileObject)
+        return;
+    if (!FileContext && !FlagOn(FileObject->Flags, FO_STREAM_FILE))
         return;
 
-    if (FileObject->SectionObjectPointer == &FileContext->SectionObjectPointers)
-        FileObject->SectionObjectPointer = NULL;
-
-    PFSRTL_ADVANCED_FCB_HEADER FCBHeader = &FileContext->FCBHeader;
-    FsRtlTeardownPerStreamContexts(FCBHeader);
-
-    if (FCBHeader->NodeTypeCode == NTC_FILE_EX)
+    if (FileContext)
     {
-        PFileContextBlockEx FileCB = FileObject->FsContext;
-        if (FileCB->StreamCB)
-            ExFreePool(FileCB->StreamCB);
-        if (FileCB->FileName.Buffer)
-            ExFreePool(FileCB->FileName.Buffer);
-        if (FileCB->RequestedStream)
-            ExFreePool(FileCB->RequestedStream);
-        FsRtlUninitializeFileLock(&FileCB->FileLock);
-        NtfsFileRecordDestroy(FileCB->FileRec);
+        if (FileObject->SectionObjectPointer == &FileContext->SectionObjectPointers)
+            FileObject->SectionObjectPointer = NULL;
+
+        PFSRTL_ADVANCED_FCB_HEADER FCBHeader = &FileContext->FCBHeader;
+        FsRtlTeardownPerStreamContexts(FCBHeader);
+
+        if (FCBHeader->NodeTypeCode == NTC_FILE_EX)
+        {
+            PFileContextBlockEx FileCB = FileObject->FsContext;
+            if (FileCB->StreamCB)
+                ExFreePool(FileCB->StreamCB);
+            if (FileCB->FileName.Buffer)
+                ExFreePool(FileCB->FileName.Buffer);
+            if (FileCB->RequestedStream)
+                ExFreePool(FileCB->RequestedStream);
+            FsRtlUninitializeFileLock(&FileCB->FileLock);
+            NtfsFileRecordDestroy(FileCB->FileRec);
+        }
+
+        if (FCBHeader->PagingIoResource)
+            ExDeleteResourceLite(FCBHeader->PagingIoResource);
+        if (FCBHeader->Resource)
+            ExDeleteResourceLite(FCBHeader->Resource);
+        FileObject->FsContext = NULL;
+        ExFreePool(FileContext);
     }
 
-    if (FCBHeader->PagingIoResource)
-        ExDeleteResourceLite(FCBHeader->PagingIoResource);
-    if (FCBHeader->Resource)
-        ExDeleteResourceLite(FCBHeader->Resource);
-    FileObject->FsContext = NULL;
-    ExFreePool(FileContext);
+    ExEnterCriticalRegionAndAcquireResourceExclusive(&MountedVolumesResource); {
+    ASSERT(FileContext ? VolumeCB->OpenFileCount > 0 : TRUE);
+    if (FileContext)
+        InterlockedDecrement(&VolumeCB->OpenFileCount);
+    else if (VolumeCB->StreamFileObject == FileObject)
+        VolumeCB->StreamFileObject = NULL;
+    else
+        goto Unlock;
+
+    // Release VolumeCB if it has no more open files.
+    NtfsTryReleaseVolumeContext(VolumeCB);
+Unlock: ;
+    } ExReleaseResourceAndLeaveCriticalRegion(&MountedVolumesResource);
+}
+
+VOID
+NtfsTryReleaseVolumeContext(_In_ PVolumeContextBlock VolumeCB)
+{
+    PAGED_CODE();
+    ASSERT(ExIsResourceAcquiredExclusiveLite(&MountedVolumesResource));
+
+    if (!FlagOn(VolumeCB->Flags, NTFS_VCB_DISMOUNTED)
+        || VolumeCB->OpenFileCount != 0
+        || VolumeCB->StreamFileObject)
+        return;
+
+    PDEVICE_OBJECT VolumeDeviceObject = VolumeCB->VolumeDeviceObject;
+    KIRQL OldIrql;
+    PVPB Vpb = NULL;
+    IoAcquireVpbSpinLock(&OldIrql); {
+    if (VolumeDeviceObject->Vpb->ReferenceCount != 0)
+        goto ExitVpbSpinlock;
+    Vpb = VolumeDeviceObject->Vpb;
+    Vpb->DeviceObject = NULL;
+    ClearFlag(Vpb->Flags, VPB_MOUNTED | VPB_LOCKED);
+    VolumeDeviceObject->Vpb = NULL;
+ExitVpbSpinlock: ;
+    } IoReleaseVpbSpinLock(OldIrql);
+    if (!Vpb)
+        return;
+
+    RemoveEntryList(&VolumeCB->VolumeLinks);
+    if (VolumeCB->SwapVpb)
+        ExFreePool(VolumeCB->SwapVpb);
+    else
+        ExFreePool(Vpb);
+
+    ExDeleteResourceLite(&VolumeCB->WriteResource);
+    NtfsVolumeDestroy(VolumeCB->DiskVolume);
+    VolumeCB->DiskVolume = NULL;
+    ObDereferenceObject(VolumeCB->StorageDevice);
+    IoDeleteDevice(VolumeDeviceObject);
+}
+
+VOID
+NtfsPruneMountedVolumes()
+{
+    ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE); {
+    PLIST_ENTRY Entry = MountedVolumes.Flink;
+    while (Entry != &MountedVolumes)
+    {
+        PVolumeContextBlock VolumeCB = CONTAINING_RECORD(Entry, VolumeContextBlock, VolumeLinks);
+        Entry = Entry->Flink;
+        NtfsTryReleaseVolumeContext(VolumeCB);
+    }
+    } ExReleaseResourceLite(&MountedVolumesResource);
 }
 
 _Function_class_(IRP_MJ_CLEANUP)
@@ -71,16 +147,16 @@ NtfsFsdCleanup(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-cleanup
      */
     PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
-
     PAGED_CODE();
+
     if (VolumeDeviceObject != FileSystemDeviceObject &&
         GetFileContextBlock(FileObject) &&
         !FlagOn(FileObject->Flags, FO_CLEANUP_COMPLETE))
     {
-        FsRtlEnterFileSystem();
+        FsRtlEnterFileSystem(); {
         CcUninitializeCacheMap(FileObject, NULL, NULL);
         SetFlag(FileObject->Flags, FO_CLEANUP_COMPLETE);
-        FsRtlExitFileSystem();
+        } FsRtlExitFileSystem();
     }
 
     Irp->IoStatus.Status = STATUS_SUCCESS;
@@ -109,7 +185,7 @@ NtfsFsdClose(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         goto Done;
     }
 
-    NtfsDestroyFileContextBlock(Irp);
+    NtfsReleaseFileContext(Irp);
 
 Done:
     Irp->IoStatus.Status = STATUS_SUCCESS;
@@ -131,16 +207,19 @@ NtfsFsdShutdown(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-shutdown
      */
     PAGED_CODE();
+
     if (VolumeDeviceObject != FileSystemDeviceObject)
         goto Done;
 
-    FsRtlEnterFileSystem();
-    ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE);
+    FsRtlEnterFileSystem(); {
+    ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE); {
     for (PLIST_ENTRY Entry = MountedVolumes.Flink; Entry != &MountedVolumes; Entry = Entry->Flink)
     {
         PVolumeContextBlock VolumeCB = CONTAINING_RECORD(Entry, VolumeContextBlock, VolumeLinks);
-        ExAcquireResourceExclusiveLite(&VolumeCB->WriteResource, TRUE);
+        if (FlagOn(VolumeCB->Flags, NTFS_VCB_DISMOUNTED))
+            continue;
 
+        ExAcquireResourceExclusiveLite(&VolumeCB->WriteResource, TRUE); {
         KEVENT Event;
         IO_STATUS_BLOCK IoStatus;
         KeInitializeEvent(&Event, NotificationEvent, FALSE);
@@ -164,12 +243,12 @@ NtfsFsdShutdown(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         }
 
         SetFlag(VolumeCB->Flags, NTFS_VCB_SHUTDOWN);
-        ExReleaseResourceLite(&VolumeCB->WriteResource);
+        } ExReleaseResourceLite(&VolumeCB->WriteResource);
     }
-    ExReleaseResourceLite(&MountedVolumesResource);
+    } ExReleaseResourceLite(&MountedVolumesResource);
     IoUnregisterFileSystem(VolumeDeviceObject);
     IoDeleteDevice(VolumeDeviceObject);
-    FsRtlExitFileSystem();
+    } FsRtlExitFileSystem();
 
 Done:
     Irp->IoStatus.Status = STATUS_SUCCESS;
