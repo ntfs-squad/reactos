@@ -8,16 +8,14 @@
 
 #include "ntfspch.h"
 
-/* GLOBALS *****************************************************************/
-
-/* FUNCTIONS ****************************************************************/
-
 _Function_class_(IRP_MJ_WRITE)
 _Function_class_(DRIVER_DISPATCH)
+DECLSPEC_NOINLINE_FROM_PAGED // Manipulates paging file
 NTSTATUS
 NTAPI
-NtfsFsdWrite(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-             _Inout_ PIRP Irp)
+NtfsFsdWrite(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Handles write requests.

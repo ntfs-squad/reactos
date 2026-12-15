@@ -9,21 +9,49 @@
 
 #include "ntfspch.h"
 
-/* GLOBALS *****************************************************************/
-
-#ifdef ALLOC_PRAGMA
-#pragma alloc_text(PAGE, NtfsReleaseFileContext)
-// NtfsTryReleaseVolumeContext cannot live in PAGE because of IoAcquireVpbSpinLock()
-#pragma alloc_text(PAGE, NtfsPruneMountedVolumes)
-#pragma alloc_text(PAGE, NtfsFsdCleanup)
-#pragma alloc_text(PAGE, NtfsFsdClose)
-#pragma alloc_text(PAGE, NtfsFsdShutdown)
-#pragma alloc_text(PAGE, NtfsUnload)
-#endif
-
-/* FUNCTIONS ****************************************************************/
+DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 VOID
-NtfsReleaseFileContext(_In_ PIRP Irp)
+NtfsTryReleaseVolumeContext(
+    _In_ PVolumeContextBlock VolumeCB)
+{
+    ASSERT(ExIsResourceAcquiredExclusiveLite(&MountedVolumesResource));
+    if (!FlagOn(VolumeCB->Flags, NTFS_VCB_DISMOUNTED)
+        || VolumeCB->OpenFileCount != 0
+        || VolumeCB->StreamFileObject)
+        return;
+
+    PDEVICE_OBJECT VolumeDeviceObject = VolumeCB->VolumeDeviceObject;
+    KIRQL OldIrql;
+    PVPB Vpb = NULL;
+    IoAcquireVpbSpinLock(&OldIrql); {
+    if (VolumeDeviceObject->Vpb->ReferenceCount != 0)
+        goto ExitVpbSpinlock;
+    Vpb = VolumeDeviceObject->Vpb;
+    Vpb->DeviceObject = NULL;
+    ClearFlag(Vpb->Flags, VPB_MOUNTED | VPB_LOCKED);
+    VolumeDeviceObject->Vpb = NULL;
+ExitVpbSpinlock: ;
+    } IoReleaseVpbSpinLock(OldIrql);
+    if (!Vpb)
+        return;
+
+    RemoveEntryList(&VolumeCB->VolumeLinks);
+    if (VolumeCB->SwapVpb)
+        ExFreePool(VolumeCB->SwapVpb);
+    else
+        ExFreePool(Vpb);
+
+    ExDeleteResourceLite(&VolumeCB->WriteResource);
+    NtfsVolumeDestroy(VolumeCB->DiskVolume);
+    VolumeCB->DiskVolume = NULL;
+    ObDereferenceObject(VolumeCB->StorageDevice);
+    IoDeleteDevice(VolumeDeviceObject);
+}
+
+CODE_SEG("PAGE")
+VOID
+NtfsReleaseFileContext(
+    _In_ PIRP Irp)
 {
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
     PDEVICE_OBJECT VolumeDeviceObject = IrpSp->DeviceObject;
@@ -81,48 +109,11 @@ Unlock: ;
     } ExReleaseResourceAndLeaveCriticalRegion(&MountedVolumesResource);
 }
 
+CODE_SEG("PAGE")
 VOID
-NtfsTryReleaseVolumeContext(_In_ PVolumeContextBlock VolumeCB)
+NtfsPruneMountedVolumes(VOID)
 {
     PAGED_CODE();
-    ASSERT(ExIsResourceAcquiredExclusiveLite(&MountedVolumesResource));
-
-    if (!FlagOn(VolumeCB->Flags, NTFS_VCB_DISMOUNTED)
-        || VolumeCB->OpenFileCount != 0
-        || VolumeCB->StreamFileObject)
-        return;
-
-    PDEVICE_OBJECT VolumeDeviceObject = VolumeCB->VolumeDeviceObject;
-    KIRQL OldIrql;
-    PVPB Vpb = NULL;
-    IoAcquireVpbSpinLock(&OldIrql); {
-    if (VolumeDeviceObject->Vpb->ReferenceCount != 0)
-        goto ExitVpbSpinlock;
-    Vpb = VolumeDeviceObject->Vpb;
-    Vpb->DeviceObject = NULL;
-    ClearFlag(Vpb->Flags, VPB_MOUNTED | VPB_LOCKED);
-    VolumeDeviceObject->Vpb = NULL;
-ExitVpbSpinlock: ;
-    } IoReleaseVpbSpinLock(OldIrql);
-    if (!Vpb)
-        return;
-
-    RemoveEntryList(&VolumeCB->VolumeLinks);
-    if (VolumeCB->SwapVpb)
-        ExFreePool(VolumeCB->SwapVpb);
-    else
-        ExFreePool(Vpb);
-
-    ExDeleteResourceLite(&VolumeCB->WriteResource);
-    NtfsVolumeDestroy(VolumeCB->DiskVolume);
-    VolumeCB->DiskVolume = NULL;
-    ObDereferenceObject(VolumeCB->StorageDevice);
-    IoDeleteDevice(VolumeDeviceObject);
-}
-
-VOID
-NtfsPruneMountedVolumes()
-{
     ExAcquireResourceExclusiveLite(&MountedVolumesResource, TRUE); {
     PLIST_ENTRY Entry = MountedVolumes.Flink;
     while (Entry != &MountedVolumes)
@@ -136,10 +127,12 @@ NtfsPruneMountedVolumes()
 
 _Function_class_(IRP_MJ_CLEANUP)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdCleanup(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-               _Inout_ PIRP Irp)
+NtfsFsdCleanup(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * If the device object is the control device, complete the IRP.
@@ -167,10 +160,12 @@ NtfsFsdCleanup(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
 _Function_class_(IRP_MJ_CLOSE)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdClose(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-             _Inout_ PIRP Irp)
+NtfsFsdClose(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * All instances of a file object have been closed.
@@ -196,10 +191,12 @@ Done:
 
 _Function_class_(IRP_MJ_SHUTDOWN)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdShutdown(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-                _Inout_ PIRP Irp)
+NtfsFsdShutdown(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Occurs when the system is being shutdown.
@@ -258,11 +255,13 @@ Done:
 }
 
 _Function_class_(DRIVER_UNLOAD)
+CODE_SEG("PAGE")
 VOID
 NTAPI
-NtfsUnload(_In_ _Unreferenced_parameter_ PDRIVER_OBJECT DriverObject)
+NtfsUnload(
+    _In_ _Unreferenced_parameter_ PDRIVER_OBJECT DriverObject)
 {
-    UNREFERENCED_PARAMETER(DriverObject);
+    PAGED_CODE();
 
     ExDeleteResourceLite(&MountedVolumesResource);
     ObDereferenceObject(FileSystemDeviceObject);

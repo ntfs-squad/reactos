@@ -8,20 +8,14 @@
 
 #include "ntfspch.h"
 
-/* GLOBALS *****************************************************************/
-
-#ifdef ALLOC_PRAGMA
-// NtfsFsdPnp cannot live in PAGE because of IoAcquireVpbSpinLock()
-#endif
-
-/* FUNCTIONS ****************************************************************/
-
 _Function_class_(IRP_MJ_PNP)
 _Function_class_(DRIVER_DISPATCH)
+DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
 NTAPI
-NtfsFsdPnp(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-           _Inout_ PIRP Irp)
+NtfsFsdPnp(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Handles PnP requests.

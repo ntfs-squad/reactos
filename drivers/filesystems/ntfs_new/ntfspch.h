@@ -20,15 +20,44 @@
 #include <ntfs_km.h>
 #include "include/dispatch.h"
 #include "include/ctxblks.h"
-#include "include/reg.h"
+
+// io/registry.cpp
+VOID
+GetGlobalSettingsFromRegistry(VOID);
 
 #define GetUserBuffer(Irp) Irp->MdlAddress ?\
 MmGetSystemAddressForMdlSafe(Irp->MdlAddress, ((Irp->Flags & IRP_PAGING_IO) ? HighPagePriority : NormalPagePriority)) :\
 Irp->UserBuffer
 #define GetBuffer(Irp) Irp->AssociatedIrp.SystemBuffer ? Irp->AssociatedIrp.SystemBuffer : GetUserBuffer(Irp)
+#if DBG
+#define INIT_CODE() ASSERT(KeGetCurrentIrql() == PASSIVE_LEVEL)
+#else
+#define INIT_CODE() NOP_FUNCTION
+#endif
 
 #ifndef TAG_NTFS
 #define TAG_NTFS 'NTFS'
+#endif
+
+/* Redefine DECLSPEC_NOINLINE_FROM_PAGED, CODE_SEG, and DATA_SEG so we can
+ * build the driver using MS headers.
+ */
+#ifndef CODE_SEG
+#if defined(__GNUC__)
+#define CODE_SEG(_Segment) __attribute__((section(_Segment)))
+#elif defined(_MSC_VER)
+#define CODE_SEG(_Segment) __declspec(code_seg(_Segment))
+#endif
+#endif
+#ifndef DATA_SEG
+#if defined(__GNUC__)
+#define DATA_SEG(_Segment) __attribute__((section(_Segment)))
+#elif defined(_MSC_VER)
+#define DATA_SEG(_Segment) __declspec(allocate(_Segment))
+#endif
+#endif
+#ifndef DECLSPEC_NOINLINE_FROM_PAGED
+#define DECLSPEC_NOINLINE_FROM_PAGED DECLSPEC_NOINLINE
 #endif
 
 typedef enum _TYPE_OF_OPEN {

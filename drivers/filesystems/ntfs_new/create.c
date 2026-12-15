@@ -8,8 +8,6 @@
 
 #include "ntfspch.h"
 
-/* GLOBALS *****************************************************************/
-
 static CACHE_MANAGER_CALLBACKS NtfsCacheCallbacks =
 {
     .AcquireForLazyWrite = NtfsAcqLazyWrite,
@@ -18,18 +16,14 @@ static CACHE_MANAGER_CALLBACKS NtfsCacheCallbacks =
     .ReleaseFromReadAhead = NtfsRelReadAhead,
 };
 
-#ifdef ALLOC_PRAGMA
-#pragma alloc_text(PAGE, NtfsFsdCreate)
-#endif
-
-/* FUNCTIONS ****************************************************************/
-
 _Function_class_(IRP_MJ_CREATE)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-              _Inout_ PIRP Irp)
+NtfsFsdCreate(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Handle creation or opening of a file, device, directory, or volume.
@@ -41,6 +35,7 @@ NtfsFsdCreate(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     PFILE_OBJECT FileObject = IrpSp->FileObject;
     const ULONG CreateOptions = IrpSp->Parameters.Create.Options;
     const UINT8 Disposition = GetDisposition(CreateOptions);
+    PAGED_CODE();
 
     if (VolumeDeviceObject == FileSystemDeviceObject)
     {

@@ -8,10 +8,8 @@
 
 #include "ntfspch.h"
 
-/* GLOBALS *****************************************************************/
-
-/* FUNCTIONS ****************************************************************/
 static
+CODE_SEG("PAGE")
 NTSTATUS
 ReadVolumeFile(
     _In_ PDEVICE_OBJECT VolumeDeviceObject,
@@ -28,6 +26,7 @@ ReadVolumeFile(
     LARGE_INTEGER ReadOffset = IrpSp->Parameters.Read.ByteOffset;
     ULONG RequestedLength = IrpSp->Parameters.Read.Length;
     ULONG BytesPerSector = NtfsVolumeGetBytesPerSector(VolCB->DiskVolume);
+    PAGED_CODE();
 
     ASSERT(GetNodeTypeCode(FileObject) == NTC_FILE);
 
@@ -102,16 +101,17 @@ ReadVolumeFile(
 
 _Function_class_(IRP_MJ_READ)
 _Function_class_(DRIVER_DISPATCH)
+DECLSPEC_NOINLINE_FROM_PAGED // Manipulates paging file
 NTSTATUS
 NTAPI
-NtfsFsdRead(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-            _Inout_ PIRP Irp)
+NtfsFsdRead(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Handles read requests.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-read
      */
-
     NTSTATUS Status = STATUS_SUCCESS;
     ULONG Information = 0;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);

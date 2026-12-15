@@ -8,14 +8,6 @@
 
 #include "ntfspch.h"
 
-/* GLOBALS *****************************************************************/
-
-#ifdef ALLOC_PRAGMA
-#pragma alloc_text(INIT, DriverEntry)
-#pragma alloc_text(PAGE, NtfsFsdLockControl)
-#pragma alloc_text(PAGE, NtfsFsdDeviceControl)
-#endif
-
 PDEVICE_OBJECT FileSystemDeviceObject;
 LIST_ENTRY MountedVolumes;
 ERESOURCE MountedVolumesResource;
@@ -31,16 +23,21 @@ NPAGED_LOOKASIDE_LIST IrpContextLookasideList;
 NPAGED_LOOKASIDE_LIST FcbLookasideList;
 NPAGED_LOOKASIDE_LIST AttrCtxtLookasideList;
 PDRIVER_OBJECT NtfsDriverObject;
-/* FUNCTIONS ****************************************************************/
+
+CODE_SEG("INIT")
 NTSTATUS
 NTAPI
-DriverEntry(_In_ PDRIVER_OBJECT DriverObject,
-            _In_ PUNICODE_STRING RegistryPath)
+DriverEntry(
+    _In_ PDRIVER_OBJECT DriverObject,
+    _In_ PUNICODE_STRING RegistryPath)
 {
     NTSTATUS Status;
     UNICODE_STRING UnicodeString;
-    NtfsDriverObject = DriverObject;
+    INIT_CODE();
+
     UNREFERENCED_PARAMETER(RegistryPath);
+
+    NtfsDriverObject = DriverObject;
     RtlInitUnicodeString(&UnicodeString, L"\\Ntfs");
     Status = IoCreateDevice(DriverObject,
                             0,
@@ -118,16 +115,19 @@ DriverEntry(_In_ PDRIVER_OBJECT DriverObject,
 
 _Function_class_(IRP_MJ_LOCK_CONTROL)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdLockControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-                   _Inout_ PIRP Irp)
+NtfsFsdLockControl(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Handles lock and unlock requests.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-lock-control
      */
     PAGED_CODE();
+
     UNREFERENCED_PARAMETER(VolumeDeviceObject);
 
     DPRINT1("NtfsFsdLockControl() called, which is a STUB!\n");
@@ -139,10 +139,12 @@ NtfsFsdLockControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
 
 _Function_class_(IRP_MJ_DEVICE_CONTROL)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdDeviceControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-                     _Inout_ PIRP Irp)
+NtfsFsdDeviceControl(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Determine if volume is open.

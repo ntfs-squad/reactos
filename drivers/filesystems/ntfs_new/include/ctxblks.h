@@ -95,7 +95,4 @@ VOID
 NtfsReleaseFileContext(_In_ PIRP Irp);
 
 VOID
-NtfsTryReleaseVolumeContext(_In_ PVolumeContextBlock VolumeCB);
-
-VOID
-NtfsPruneMountedVolumes();
+NtfsPruneMountedVolumes(VOID);

@@ -8,18 +8,10 @@
 
 #include "ntfspch.h"
 
-/* GLOBALS *****************************************************************/
-
-#ifdef ALLOC_PRAGMA
-#pragma alloc_text(PAGE, NtfsFsdFileSystemControl)
-#pragma alloc_text(PAGE, NtfsFsdFlushBuffers)
-#endif
-
-/* FUNCTIONS ****************************************************************/
-
 /* INCOMPLETE */
 _Function_class_(IRP_MJ_FILE_SYSTEM_CONTROL)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
 NtfsFsdFileSystemControl(
@@ -81,6 +73,7 @@ NtfsFsdFileSystemControl(
 
 _Function_class_(IRP_MJ_FLUSH_BUFFERS)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
 NtfsFsdFlushBuffers(
@@ -91,6 +84,7 @@ NtfsFsdFlushBuffers(
      * Write all changes from buffer to disk.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-flush-buffers
      */
+    PAGED_CODE();
 
     UNREFERENCED_PARAMETER(VolumeDeviceObject);
     UNREFERENCED_PARAMETER(Irp);

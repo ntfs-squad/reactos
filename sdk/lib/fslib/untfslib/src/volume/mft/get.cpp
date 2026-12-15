@@ -15,8 +15,6 @@ Volume::MasterFileTable::GetFileRecord(
     _In_ BOOLEAN MftMirrorPass)
 {
     NTSTATUS Status;
-    ULONGLONG BytesRemaining;
-
     NtfsAssertPagedCode();
 
     if (MftMirrorPass && !IsFileRecordInMFTMirr(FileRecordNumber))
@@ -30,22 +28,13 @@ Volume::MasterFileTable::GetFileRecord(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    if (FileRecordNumber == _MFT)
+    if (FileRecordNumber == _MFT || FileRecordNumber == _MFTMirr)
     {
-        // The $MFT file is calculated from the MFT LCN.
-        Status = DiskVolume->ReadVolume(MFTDiskOffset,
-                                        FileRecordSize,
-                                        (*File)->Data);
-        if (!NT_SUCCESS(Status))
-            goto Done;
-        goto VerifyFile;
-    }
-    else if (FileRecordNumber == _MFTMirr)
-    {
-        // The $MFTMirr file is calculated from the MFTMirr LCN.
-        Status = DiskVolume->ReadVolume(MFTMirrDiskOffset,
-                                        FileRecordSize,
-                                        (*File)->Data);
+        ULONGLONG DiskOffset = MftMirrorPass ? MFTMirrDiskOffset : MFTDiskOffset;
+        // $MFT is file record 0, $MFTMirr is file record 1, skip one file for $MFTMirr.
+        if (FileRecordNumber == _MFTMirr)
+            DiskOffset += FileRecordSize;
+        Status = DiskVolume->ReadVolume(DiskOffset, FileRecordSize, (*File)->Data);
         if (!NT_SUCCESS(Status))
             goto Done;
         goto VerifyFile;
@@ -54,31 +43,22 @@ Volume::MasterFileTable::GetFileRecord(
     /* All other files are found by querying the MFT file or if that fails
      * and the file is in $MFTMirr, the MFTMirr file.
      */
-
-    // Grab file from $MFT or $MFTMirr
-    BytesRemaining = FileRecordSize;
-    if (!MftMirrorPass)
     {
-        ASSERT(MFTFile);
-        Status = MFTFile->CopyData(TypeData,
-                                   NULL,
-                                   (*File)->Data,
-                                   &BytesRemaining,
-                                   FileRecordOffset(FileRecordNumber));
+        ULONGLONG BytesRemaining = FileRecordSize;
+        PFileRecord ChosenMftFile = MftMirrorPass ? MFTMirrFile : MFTFile;
+        if (ChosenMftFile)
+            Status = ChosenMftFile->CopyData(TypeData,
+                                             NULL,
+                                             (*File)->Data,
+                                             &BytesRemaining,
+                                             FileRecordOffset(FileRecordNumber));
+        else
+            Status = STATUS_FILE_CORRUPT_ERROR;
+        if (BytesRemaining && NT_SUCCESS(Status))
+            Status = STATUS_FILE_CORRUPT_ERROR;
+        if (!NT_SUCCESS(Status))
+            goto Done;
     }
-    else
-    {
-        ASSERT(MFTMirrFile);
-        Status = MFTMirrFile->CopyData(TypeData,
-                                       NULL,
-                                       (*File)->Data,
-                                       &BytesRemaining,
-                                       FileRecordOffset(FileRecordNumber));
-    }
-    if (BytesRemaining && NT_SUCCESS(Status))
-        Status = STATUS_FILE_CORRUPT_ERROR;
-    if (!NT_SUCCESS(Status))
-        goto Done;
 
 VerifyFile:
     Status = (*File)->Verify();
@@ -89,9 +69,7 @@ Done:
         delete *File;
         *File = nullptr;
         if (IsFileRecordInMFTMirr(FileRecordNumber)
-            && MftMirrorPass == FALSE
-            && FileRecordNumber != _MFT
-            && FileRecordNumber != _MFTMirr)
+            && MftMirrorPass == FALSE)
             return GetFileRecord(FileRecordNumber, File, TRUE);
         return Status;
     }

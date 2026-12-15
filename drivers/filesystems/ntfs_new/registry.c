@@ -13,25 +13,31 @@
 #define InvalidDisableLastAccessUpdate(Num) (Num < 0 || Num > 3)
 #define ROUND_UP(N, S) ((((N) + (S) - 1) / (S)) * (S))
 #define KEYVAL_BUFFER_SIZE ROUND_UP(sizeof(KEY_VALUE_PARTIAL_INFORMATION) + sizeof(ULONG), 0x10)
+#define SetBooleanRegistryValue(_RegistryKey, _Name, _Data) \
+    (SetDwordRegistryValue(_RegistryKey, _Name, _Data ? 1 : 0))
+#define CloseRegistryKey(Key) ZwClose(Key)
 
-BOOLEAN gAllowExtChar8dot3;
-BOOLEAN gShowHiddenMetadataFiles;
-BOOLEAN gShowVersionInfo;
-BOOLEAN gBugCheckOnCorrupt;
-BOOLEAN gDisable8dot3NameCreation;
-INT gDisableLastAccessUpdate;
-BOOLEAN gDisableLfsDowngrade;
-BOOLEAN gDisableLfsUpgrade;
-INT gMftZoneReservation;
-BOOLEAN gUseLegacyMftZoneScaling;
+BOOLEAN gAllowExtChar8dot3        = FALSE;
+BOOLEAN gBugCheckOnCorrupt        = FALSE;
+BOOLEAN gDisable8dot3NameCreation = FALSE;
+INT gDisableLastAccessUpdate      = 2;
+BOOLEAN gDisableLfsUpgrade        = FALSE;
+BOOLEAN gDisableLfsDowngrade      = FALSE;
+INT gMftZoneReservation           = 1;
+BOOLEAN gUseLegacyMftZoneScaling  = FALSE;
+BOOLEAN gShowHiddenMetadataFiles  = FALSE;
+BOOLEAN gShowVersionInfo          = FALSE;
 
+static
+CODE_SEG("INIT")
 HANDLE
-OpenRegistryKey()
+OpenRegistryKey(VOID)
 {
     NTSTATUS Status;
     HANDLE hRegistryKey;
     UNICODE_STRING RegistryPath;
     OBJECT_ATTRIBUTES Attributes;
+    INIT_CODE();
 
     // Set up registry path
     RtlInitUnicodeString(&RegistryPath,
@@ -45,27 +51,29 @@ OpenRegistryKey()
 
     Status = ZwOpenKey(&hRegistryKey, KEY_READ, &Attributes);
     if (!NT_SUCCESS(Status))
-    {
-        DPRINT1("Failed to open registry key!\n");
         return NULL;
-    }
 
     // Caller must close this registry key.
     return hRegistryKey;
 }
 
-INT
-QueryDwordRegistryValueEx(_In_ HANDLE RegistryKey,
-                          _In_ PWCHAR Name,
-                          _In_ INT Default)
+static
+CODE_SEG("INIT")
+VOID
+QueryDwordRegistryValue(
+    _In_ HANDLE RegistryKey,
+    _In_ PWCHAR Name,
+    _Out_ INT* Value)
 {
     NTSTATUS Status;
     UNICODE_STRING ValueName;
     UCHAR Buffer[KEYVAL_BUFFER_SIZE];
+    PKEY_VALUE_PARTIAL_INFORMATION Information = (PKEY_VALUE_PARTIAL_INFORMATION)Buffer;
     ULONG DataLength;
+    INIT_CODE();
 
     if (!RegistryKey)
-        return Default;
+        return;
 
     // Set up registry value
     RtlInitUnicodeString(&ValueName, Name);
@@ -73,57 +81,49 @@ QueryDwordRegistryValueEx(_In_ HANDLE RegistryKey,
     Status = ZwQueryValueKey(RegistryKey,
                              &ValueName,
                              KeyValuePartialInformation,
-                             Buffer,
+                             Information,
                              KEYVAL_BUFFER_SIZE,
                              &DataLength);
 
     if (!NT_SUCCESS(Status))
-    {
-        DPRINT1("Failed to query registry value \"%S\"!\n", Name);
-        return Default;
-    }
+        return;
 
-    return *((INT*)(((PKEY_VALUE_PARTIAL_INFORMATION)Buffer)->Data));
+    if (Information->Type != REG_DWORD || Information->DataLength != sizeof(*Value))
+        return;
+
+    *Value = *(INT*)Information->Data;
 }
 
-INT
-QueryDwordRegistryValue(_In_ PWCHAR Name,
-                        _In_ INT Default)
+static
+CODE_SEG("INIT")
+VOID
+QueryBooleanRegistryValue(
+    _In_ HANDLE RegistryKey,
+    _In_ PWCHAR Name,
+    _Inout_ PBOOLEAN Value)
 {
-    HANDLE RegistryKey;
+    INT DwordValue = *Value;
+    INIT_CODE();
 
-    RegistryKey = OpenRegistryKey();
-    if (!RegistryKey)
-        return Default;
-    return QueryDwordRegistryValueEx(RegistryKey, Name, Default);
+    QueryDwordRegistryValue(RegistryKey, Name, &DwordValue);
+    *Value = (DwordValue != 0);
 }
 
-BOOLEAN
-QueryBooleanRegistryValueEx(_In_ HANDLE RegistryKey,
-                            _In_ PWCHAR Name,
-                            _In_ BOOLEAN Default)
-{
-    return !!QueryDwordRegistryValueEx(RegistryKey, Name, Default ? 1 : 0);
-}
-
-BOOLEAN
-QueryBooleanRegistryValue(_In_ PWCHAR Name,
-                          _In_ BOOLEAN Default)
-{
-    return !!QueryDwordRegistryValue(Name, Default ? 1 : 0);
-}
-
+static
+CODE_SEG("INIT")
 NTSTATUS
-SetDwordRegistryValue(_In_ HANDLE RegistryKey,
-                      _In_ PWCHAR Name,
-                      _In_ INT Data)
+SetDwordRegistryValue(
+    _In_ HANDLE RegistryKey,
+    _In_ PWCHAR Name,
+    _In_ INT Data)
 {
-    UNICODE_STRING ValueName;
+    INIT_CODE();
 
     if (!RegistryKey)
         return STATUS_INVALID_PARAMETER;
 
     // Set up registry value
+    UNICODE_STRING ValueName;
     RtlInitUnicodeString(&ValueName, Name);
 
     return ZwSetValueKey(RegistryKey,
@@ -134,45 +134,40 @@ SetDwordRegistryValue(_In_ HANDLE RegistryKey,
                          sizeof(INT));
 }
 
-NTSTATUS
-SetBooleanRegistryValue(_In_ HANDLE RegistryKey,
-                        _In_ PWCHAR Name,
-                        _In_ BOOLEAN Data)
-{
-    return SetDwordRegistryValue(RegistryKey, Name, Data ? 1 : 0);
-}
-
+CODE_SEG("INIT")
 VOID
-GetGlobalSettingsFromRegistry()
+GetGlobalSettingsFromRegistry(VOID)
 {
-    HANDLE RegistryKey;
+    INIT_CODE();
 
-    RegistryKey = OpenRegistryKey();
+    HANDLE RegistryKey = OpenRegistryKey();
+    if (!RegistryKey)
+        return;
 
     /* *** Inherited Options *** */
 
     /* Allows extended characters, including diacritics, for 8.3 compliant
      * file names. Default is OFF (0).
      */
-    gAllowExtChar8dot3 = QueryBooleanRegistryValueEx(RegistryKey,
-                                                     L"NtfsAllowExtendedCharacter8dot3Rename",
-                                                     FALSE);
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsAllowExtendedCharacter8dot3Rename",
+                              &gAllowExtChar8dot3);
 
     /* Initiates a Bug Check when file corruption is detected, instead of
      * trying to repair it. Default is OFF (0).
      */
-    gBugCheckOnCorrupt = QueryBooleanRegistryValueEx(RegistryKey,
-                                                     L"NtfsBugCheckOnCorrupt",
-                                                     FALSE);
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsBugCheckOnCorrupt",
+                              &gBugCheckOnCorrupt);
 
     /* Disables generating an 8.3 compliant name when a file has a
      * non-compliant name. This feature has a significant performance impact,
      * but allows older Windows programs to access these files.
      * Default is OFF (0).
      */
-    gDisable8dot3NameCreation = QueryBooleanRegistryValueEx(RegistryKey,
-                                                            L"NtfsDisable8dot3NameCreation",
-                                                            FALSE);
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsDisable8dot3NameCreation",
+                              &gDisable8dot3NameCreation);
 
     /* Enables or disables the last access time on all files and all volumes.
      * Options:
@@ -181,9 +176,9 @@ GetGlobalSettingsFromRegistry()
      *     2 - System Managed, Enabled (default)
      *     3 - System Managed, Disabled
      */
-    gDisableLastAccessUpdate = QueryDwordRegistryValueEx(RegistryKey,
-                                                         L"NtfsDisableLastAccessUpdate",
-                                                         2);
+    QueryDwordRegistryValue(RegistryKey,
+                            L"NtfsDisableLastAccessUpdate",
+                            &gDisableLastAccessUpdate);
 
     if (InvalidDisableLastAccessUpdate(gDisableLastAccessUpdate))
     {
@@ -198,9 +193,9 @@ GetGlobalSettingsFromRegistry()
      *
      * Note: This option currently has no effect.
      */
-    gDisableLfsDowngrade = QueryBooleanRegistryValueEx(RegistryKey,
-                                                       L"NtfsDisableLfsDowngrade",
-                                                       FALSE);
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsDisableLfsDowngrade",
+                              &gDisableLfsDowngrade);
 
     /* Disables LFS upgrade when a volume is mounted. The LFS upgrade can cause
      * compatibility issues with older versions of Windows when the volume is
@@ -208,9 +203,9 @@ GetGlobalSettingsFromRegistry()
      *
      * Note: This option currently has no effect.
      */
-    gDisableLfsUpgrade = QueryBooleanRegistryValueEx(RegistryKey,
-                                                     L"NtfsDisableLfsUpgrade",
-                                                     FALSE);
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsDisableLfsUpgrade",
+                              &gDisableLfsUpgrade);
 
     /* Changes the amount of space reserved for the Master File Table (MFT)
      * by default.
@@ -231,9 +226,9 @@ GetGlobalSettingsFromRegistry()
      *         MftZoneSize = min(MftZoneReservation * PartitionSize / 8, 2 * PartitionSize / 3);
      *
      */
-    gMftZoneReservation = QueryDwordRegistryValueEx(RegistryKey,
-                                                    L"NtfsMftZoneReservation",
-                                                    1);
+    QueryDwordRegistryValue(RegistryKey,
+                            L"NtfsMftZoneReservation",
+                            &gMftZoneReservation);
 
     if (InvalidMftZoneReservation(gMftZoneReservation))
     {
@@ -242,26 +237,26 @@ GetGlobalSettingsFromRegistry()
         gMftZoneReservation = 1;
     }
 
-    /* Use Windows 7 and older Mft Zone scaling */
-    gUseLegacyMftZoneScaling = QueryBooleanRegistryValueEx(RegistryKey,
-                                                           L"NtfsUseLegacyMftZoneScaling",
-                                                           FALSE);
-
     /* *** ReactOS Extended Options *** */
+
+    /* Use Windows 7 and older Mft Zone scaling */
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsUseLegacyMftZoneScaling",
+                              &gUseLegacyMftZoneScaling);
 
     /* Shows the super hidden NTFS metadata files, including $MFT and $LogFile.
      * Default is OFF (0).
      */
-    gShowHiddenMetadataFiles = QueryBooleanRegistryValueEx(RegistryKey,
-                                                           L"NtfsShowHiddenMetadataFiles",
-                                                           FALSE);
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsShowHiddenMetadataFiles",
+                              &gShowHiddenMetadataFiles);
 
     /* Shows the NTFS version information, including the LFS Client version,
      * in the properties window for each NTFS volume. Default is OFF (0).
      */
-    gShowVersionInfo = QueryBooleanRegistryValueEx(RegistryKey,
-                                                   L"NtfsShowVersionInfo",
-                                                   FALSE);
+    QueryBooleanRegistryValue(RegistryKey,
+                              L"NtfsShowVersionInfo",
+                              &gShowVersionInfo);
 
     CloseRegistryKey(RegistryKey);
 }

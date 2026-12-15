@@ -116,7 +116,7 @@ NTSTATUS
 NtfsVolumeGetVolumeLabel(
     _In_ PNtfsVolume DiskVolume,
     _Out_ PWSTR VolumeLabel,
-    _Out_ PUSHORT Length)
+    _Inout_ PUSHORT Length)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetVolumeLabel(VolumeLabel, Length);
 }

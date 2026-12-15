@@ -28,9 +28,9 @@ Volume::GetVolumeLabel(
 
     const ULONGLONG LabelLength = GetAttributeDataSize(VolumeNameAttr);
     ULONGLONG BytesToRead = LabelLength;
-    if (LabelLength > MAXUSHORT)
+    if (LabelLength > *Length)
     {
-        Status = STATUS_FILE_CORRUPT_ERROR;
+        Status = STATUS_BUFFER_TOO_SMALL;
         goto Done;
     }
 

@@ -8,22 +8,13 @@
 
 #include "ntfspch.h"
 
-extern NPAGED_LOOKASIDE_LIST FileCBLookasideList;
-//TODO:
-
-/* GLOBALS *****************************************************************/
-#ifdef ALLOC_PRAGMA
-#pragma alloc_text(PAGE, NtfsFsdQueryVolumeInformation)
-#pragma alloc_text(PAGE, NtfsFsdSetVolumeInformation)
-// NtfsMountVolume cannot live in PAGE because of IoAcquireVpbSpinLock()
-#endif
-
-/* FUNCTIONS ****************************************************************/
 static
+DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
-NtfsGetVolumeInformation(PDEVICE_OBJECT DeviceObject,
-                         PFILE_FS_VOLUME_INFORMATION Buffer,
-                         PULONG Length)
+NtfsGetVolumeInformation(
+    PDEVICE_OBJECT DeviceObject,
+    PFILE_FS_VOLUME_INFORMATION Buffer,
+    PULONG Length)
 {
     NTSTATUS Status;
     const ULONG VolumeInfoSize = FIELD_OFFSET(FILE_FS_VOLUME_INFORMATION, VolumeLabel);
@@ -36,8 +27,6 @@ NtfsGetVolumeInformation(PDEVICE_OBJECT DeviceObject,
     if (*Length < sizeof(FILE_FS_VOLUME_INFORMATION))
         return STATUS_INFO_LENGTH_MISMATCH;
 
-    ULONG LabelLength = DeviceObject->Vpb->VolumeLabelLength;
-    ULONG BytesToCopy = min(LabelLength, *Length - VolumeInfoSize);
     RtlZeroMemory(Buffer, VolumeInfoSize);
     PNtfsFileRecord VolumeFile;
 
@@ -54,12 +43,18 @@ NtfsGetVolumeInformation(PDEVICE_OBJECT DeviceObject,
         Buffer->VolumeCreationTime.QuadPart = StdInfo->CreationTime;
 
     NtfsFileRecordDestroy(VolumeFile);
-Done:
+Done: ;
+    KIRQL OldIrql;
+    ULONG LabelLength, BytesToCopy;
+    IoAcquireVpbSpinLock(&OldIrql); {
+    LabelLength = DeviceObject->Vpb->VolumeLabelLength;
+    BytesToCopy = min(LabelLength, *Length - VolumeInfoSize);
     Buffer->VolumeSerialNumber = DeviceObject->Vpb->SerialNumber;
     Buffer->VolumeLabelLength = LabelLength;
     RtlCopyMemory(Buffer->VolumeLabel,
                   DeviceObject->Vpb->VolumeLabel,
                   BytesToCopy);
+    } IoReleaseVpbSpinLock(OldIrql);
     *Length -= VolumeInfoSize + BytesToCopy;
     if (BytesToCopy < LabelLength)
         return STATUS_BUFFER_OVERFLOW;
@@ -67,13 +62,16 @@ Done:
 }
 
 static
+CODE_SEG("PAGE")
 NTSTATUS
-NtfsGetSizeInfo(PDEVICE_OBJECT DeviceObject,
-                PFILE_FS_SIZE_INFORMATION Buffer,
-                PULONG Length)
+NtfsGetSizeInfo(
+    PDEVICE_OBJECT DeviceObject,
+    PFILE_FS_SIZE_INFORMATION Buffer,
+    PULONG Length)
 {
     NTSTATUS Status;
     PVolumeContextBlock VolumeCB = DeviceObject->DeviceExtension;
+    PAGED_CODE();
 
     Status = VerifyVolumeContextBlock(VolumeCB);
     if (!NT_SUCCESS(Status))
@@ -98,14 +96,17 @@ NtfsGetSizeInfo(PDEVICE_OBJECT DeviceObject,
 }
 
 static
+CODE_SEG("PAGE")
 NTSTATUS
-NtfsGetAttributeInfo(PDEVICE_OBJECT VolumeDeviceObject,
-                     PFILE_FS_ATTRIBUTE_INFORMATION Buffer,
-                     PULONG Length)
+NtfsGetAttributeInfo(
+    PDEVICE_OBJECT VolumeDeviceObject,
+    PFILE_FS_ATTRIBUTE_INFORMATION Buffer,
+    PULONG Length)
 {
     NTSTATUS Status;
     size_t BytesToWrite;
     PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
+    PAGED_CODE();
 
     Status = VerifyVolumeContextBlock(VolumeCB);
     if (!NT_SUCCESS(Status))
@@ -197,45 +198,67 @@ Complete:
 }
 
 static
+DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
-NtfsSetVolumeLabel(_In_ PDEVICE_OBJECT DeviceObject,
-                   _In_ PFILE_FS_LABEL_INFORMATION NewLabel,
-                   _In_ PULONG Length)
+NtfsSetVolumeLabel(
+    _In_ PDEVICE_OBJECT DeviceObject,
+    _In_ PFILE_FS_LABEL_INFORMATION NewLabel,
+    _In_ ULONG Length)
 {
-#if 0
-    // This is wrong.
     NTSTATUS Status;
-    PNtfsVolume DiskVolume;
-    DiskVolume = ((PVolumeContextBlock)(DeviceObject->DeviceExtension))->DiskVolume;
+    PVolumeContextBlock VolumeCB = DeviceObject->DeviceExtension;
+    const ULONG LabelOffset = FIELD_OFFSET(FILE_FS_LABEL_INFORMATION, VolumeLabel);
 
-    if (!DiskVolume || !NewLabel)
-        return STATUS_INSUFFICIENT_RESOURCES;
+    if (!VolumeCB)
+        return STATUS_INVALID_DEVICE_REQUEST;
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        return Status;
+    if (!NewLabel
+        || Length < LabelOffset
+        || NewLabel->VolumeLabelLength > Length - LabelOffset
+        || NewLabel->VolumeLabelLength % sizeof(WCHAR))
+        return STATUS_INFO_LENGTH_MISMATCH;
+    if (NewLabel->VolumeLabelLength > sizeof(DeviceObject->Vpb->VolumeLabel))
+        return STATUS_NAME_TOO_LONG;
 
-    Status = NtfsVolumeSetVolumeLabel(DiskVolume,
+    ExEnterCriticalRegionAndAcquireResourceExclusive(&VolumeCB->WriteResource); {
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        goto Unlock;
+    if (FlagOn(VolumeCB->Flags, NTFS_VCB_SHUTDOWN))
+    {
+        Status = STATUS_TOO_LATE;
+        goto Unlock;
+    }
+
+    Status = NtfsVolumeSetVolumeLabel(VolumeCB->DiskVolume,
                                       NewLabel->VolumeLabel,
                                       NewLabel->VolumeLabelLength);
     if (!NT_SUCCESS(Status))
-        return Status;
+        goto Unlock;
 
-    // Re-read volume label.
-    Status = NtfsVolumeGetVolumeLabel(DiskVolume,
-                                      DeviceObject->Vpb->VolumeLabel,
-                                      &DeviceObject->Vpb->VolumeLabelLength);
+    KIRQL OldIrql;
+    IoAcquireVpbSpinLock(&OldIrql); {
+    DeviceObject->Vpb->VolumeLabelLength = NewLabel->VolumeLabelLength;
+    RtlCopyMemory(DeviceObject->Vpb->VolumeLabel,
+                  NewLabel->VolumeLabel,
+                  NewLabel->VolumeLabelLength);
+    } IoReleaseVpbSpinLock(OldIrql);
+
+Unlock: ;
+    } ExReleaseResourceAndLeaveCriticalRegion(&VolumeCB->WriteResource);
     return Status;
-#endif
-    UNREFERENCED_PARAMETER(DeviceObject);
-    UNREFERENCED_PARAMETER(NewLabel);
-    UNREFERENCED_PARAMETER(Length);
-
-    return STATUS_NOT_IMPLEMENTED;
 }
 
 _Function_class_(IRP_MJ_QUERY_VOLUME_INFORMATION)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-                              _Inout_ PIRP Irp)
+NtfsFsdQueryVolumeInformation(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Returns file system information.
@@ -247,6 +270,7 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     FS_INFORMATION_CLASS FsInfoRequest = IrpSp->Parameters.QueryVolume.FsInformationClass;
     PVOID SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
     ULONG BufferLength = IrpSp->Parameters.QueryVolume.Length;
+    PAGED_CODE();
 
     switch (FsInfoRequest)
     {
@@ -290,10 +314,12 @@ Done:
 
 _Function_class_(IRP_MJ_SET_VOLUME_INFORMATION)
 _Function_class_(DRIVER_DISPATCH)
+CODE_SEG("PAGE")
 NTSTATUS
 NTAPI
-NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
-                            _Inout_ PIRP Irp)
+NtfsFsdSetVolumeInformation(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Inout_ PIRP Irp)
 {
     /* Overview:
      * Handles requests to change file system information.
@@ -301,18 +327,24 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
      */
 
     NTSTATUS Status;
-    ULONG Information = 0;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
-    FS_INFORMATION_CLASS FSInfoRequest = IrpSp->Parameters.QueryVolume.FsInformationClass;
+    FS_INFORMATION_CLASS FSInfoRequest = IrpSp->Parameters.SetVolume.FsInformationClass;
     PVOID SystemBuffer = Irp->AssociatedIrp.SystemBuffer;
-    ULONG BufferLength = IrpSp->Parameters.QueryFile.Length;
+    ULONG BufferLength = IrpSp->Parameters.SetVolume.Length;
+    PAGED_CODE();
+
+    if (GetNodeTypeCode(IrpSp->FileObject) != NTC_FILE)
+    {
+        Status = STATUS_ACCESS_DENIED;
+        goto Done;
+    }
 
     switch (FSInfoRequest)
     {
     case FileFsLabelInformation:
         Status = NtfsSetVolumeLabel(VolumeDeviceObject,
                                     (PFILE_FS_LABEL_INFORMATION)SystemBuffer,
-                                    &BufferLength);
+                                    BufferLength);
         break;
     case FileFsControlInformation:
     case FileFsObjectIdInformation:
@@ -321,26 +353,21 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
         Status = STATUS_NOT_IMPLEMENTED;
         break;
     }
-    if (!NT_SUCCESS(Status))
-        goto Done;
-
-    Information = IrpSp->Parameters.QueryFile.Length - BufferLength;
 
 Done:
     Irp->IoStatus.Status = Status;
-    Irp->IoStatus.Information = Information;
+    Irp->IoStatus.Information = 0;
     IoCompleteRequest(Irp, IO_NO_INCREMENT);
     return Status;
 }
 
 _Requires_lock_held_(_Global_critical_region_)
+DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
-NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
-                IN PVPB Vpb)
+NtfsMountVolume(
+    _In_ PDEVICE_OBJECT TargetDeviceObject,
+    _In_ PVPB Vpb)
 {
-    NTSTATUS Status;
-    PAGED_CODE();
-
     /* A failed create can drop the last VPB reference without firing a close IRP.
      * Release these orphaned mounted volumes.
      */
@@ -348,8 +375,8 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
 
     // Set up NTFS library to use disk routines.
     NtfsDevice Device;
-    Status = NtfsDiskInitializeKm(TargetDeviceObject,
-                                  &Device);
+    NTSTATUS Status = NtfsDiskInitializeKm(TargetDeviceObject,
+                                           &Device);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -434,19 +461,20 @@ NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
     // VolumeCB->StreamFileObject gets dereferenced on PnP removal.
     ObReferenceObject(VolumeCB->StreamFileObject);
 
-    // Get serial number.
-    Vpb->SerialNumber = NtfsVolumeGetSerialNumber(DiskVolume);
-
-    // Get volume label.
-    Status = NtfsVolumeGetVolumeLabel(DiskVolume,
-                                      Vpb->VolumeLabel,
-                                      &Vpb->VolumeLabelLength);
+    // Get the label and serial number.
+    ULONG SerialNumber = NtfsVolumeGetSerialNumber(DiskVolume);
+    WCHAR VolumeLabel[RTL_NUMBER_OF(Vpb->VolumeLabel)];
+    USHORT VolumeLabelLength = sizeof(VolumeLabel);
+    Status = NtfsVolumeGetVolumeLabel(DiskVolume, VolumeLabel, &VolumeLabelLength);
     if (!NT_SUCCESS(Status))
-        Vpb->VolumeLabelLength = 0;
+        VolumeLabelLength = 0;
 
-    // Link the VPB and the volume device.
+    // Set the VPB label and serial number, and link the volume device.
     KIRQL OldIrql;
     IoAcquireVpbSpinLock(&OldIrql); {
+    Vpb->SerialNumber = SerialNumber;
+    Vpb->VolumeLabelLength = VolumeLabelLength;
+    RtlCopyMemory(Vpb->VolumeLabel, VolumeLabel, VolumeLabelLength);
     FsDeviceObject->Vpb = Vpb;
     Vpb->DeviceObject = FsDeviceObject;
     } IoReleaseVpbSpinLock(OldIrql);
