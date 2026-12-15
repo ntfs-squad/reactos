@@ -30,6 +30,7 @@ BOOLEAN gShowVersionInfo          = FALSE;
 
 static
 CODE_SEG("INIT")
+_Ret_maybenull_
 HANDLE
 OpenRegistryKey(VOID)
 {
@@ -62,8 +63,8 @@ CODE_SEG("INIT")
 VOID
 QueryDwordRegistryValue(
     _In_ HANDLE RegistryKey,
-    _In_ PWCHAR Name,
-    _Out_ INT* Value)
+    _In_z_ PWCHAR Name,
+    _Inout_ INT* Value)
 {
     NTSTATUS Status;
     UNICODE_STRING ValueName;
@@ -114,7 +115,7 @@ CODE_SEG("INIT")
 NTSTATUS
 SetDwordRegistryValue(
     _In_ HANDLE RegistryKey,
-    _In_ PWCHAR Name,
+    _In_z_ PWCHAR Name,
     _In_ INT Data)
 {
     INIT_CODE();

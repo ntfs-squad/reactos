@@ -37,7 +37,7 @@ FileRecord::Directory::IsLegalShortNameCharacterW(_In_ WCHAR Char)
  */
 BOOLEAN
 FileRecord::Directory::IsLegal8Dot3ShortName(
-    _In_ PWSTR Buffer,
+    _In_reads_(Length) PWSTR Buffer,
     _In_ USHORT Length)
 {
     USHORT LengthBeforeDot, LengthAfterDot;

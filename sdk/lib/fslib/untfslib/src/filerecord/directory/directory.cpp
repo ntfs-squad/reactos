@@ -91,7 +91,7 @@ NTSTATUS
 FileRecord::Directory::LoadNodeEntries(
     _In_ PFileRecord File,
     _In_opt_ PAttribute IndexAllocation,
-    _In_ const IndexNodeHeader* Header,
+    _In_reads_bytes_(HeaderBytes) const IndexNodeHeader* Header,
     _In_ ULONG HeaderBytes,
     _Inout_ PBTreeNode Node,
     _In_opt_ PBTreeKey ParentKey)
@@ -184,9 +184,9 @@ FileRecord::Directory::LoadDirectory(
 
 BOOLEAN
 FileRecord::Directory::DoesFileNameMatch(
-    PUNICODE_STRING NameFilter,
-    PBTreeKey Key,
-    BOOLEAN IgnoreCase)
+    _Inout_opt_ PUNICODE_STRING NameFilter,
+    _In_ PBTreeKey Key,
+    _In_ BOOLEAN IgnoreCase)
 {
     UNICODE_STRING FileNameString;
     PFileNameEx FileNameData;
@@ -226,6 +226,7 @@ FileRecord::Directory::DoesFileNameMatch(
                                   NULL);
 }
 
+_Ret_maybenull_
 PBTreeKey
 FileRecord::Directory::GetShortNameKey(
     _In_ PBTreeKey Key,
@@ -296,7 +297,7 @@ FileRecord::Directory::Directory(
 NTSTATUS
 FileRecord::Directory::Fixup(
     _In_ FixupAction Action,
-    _In_ PNtfsRecordHeader Record)
+    _Inout_ PNtfsRecordHeader Record)
 {
     return FixupWorker(BytesPerIndexRecord(DiskVolume),
                        Record, Action, "INDX");

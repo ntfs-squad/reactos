@@ -12,8 +12,9 @@
 
 BOOLEAN
 NTAPI
-NtfsAcqLazyWrite(PVOID Context,
-                 BOOLEAN Wait)
+NtfsAcqLazyWrite(
+    _In_ PVOID Context,
+    _In_ BOOLEAN Wait)
 {
     UNREFERENCED_PARAMETER(Context);
     UNREFERENCED_PARAMETER(Wait);
@@ -23,7 +24,8 @@ NtfsAcqLazyWrite(PVOID Context,
 
 VOID
 NTAPI
-NtfsRelLazyWrite(PVOID Context)
+NtfsRelLazyWrite(
+    _In_ PVOID Context)
 {
     UNREFERENCED_PARAMETER(Context);
     __debugbreak();
@@ -31,8 +33,9 @@ NtfsRelLazyWrite(PVOID Context)
 
 BOOLEAN
 NTAPI
-NtfsAcqReadAhead(PVOID Context,
-                 BOOLEAN Wait)
+NtfsAcqReadAhead(
+    _In_ PVOID Context,
+    _In_ BOOLEAN Wait)
 {
     UNREFERENCED_PARAMETER(Context);
     UNREFERENCED_PARAMETER(Wait);
@@ -42,12 +45,15 @@ NtfsAcqReadAhead(PVOID Context,
 
 VOID
 NTAPI
-NtfsRelReadAhead(PVOID Context)
+NtfsRelReadAhead(
+    _In_ PVOID Context)
 {
     UNREFERENCED_PARAMETER(Context);
     __debugbreak();
 }
 
+_Function_class_(FAST_IO_CHECK_IF_POSSIBLE)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoCheckIfPossible(
@@ -72,6 +78,8 @@ NtfsFastIoCheckIfPossible(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_READ)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoRead(
@@ -80,7 +88,7 @@ NtfsFastIoRead(
     _In_ ULONG Length,
     _In_ BOOLEAN Wait,
     _In_ ULONG LockKey,
-    _Out_ PVOID Buffer,
+    _Out_writes_bytes_(Length) PVOID Buffer,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject)
 {
@@ -95,6 +103,8 @@ NtfsFastIoRead(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_WRITE)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoWrite(
@@ -103,7 +113,7 @@ NtfsFastIoWrite(
     _In_ ULONG Length,
     _In_ BOOLEAN Wait,
     _In_ ULONG LockKey,
-    _In_ PVOID Buffer,
+    _In_reads_bytes_(Length) PVOID Buffer,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject)
 {
@@ -118,6 +128,8 @@ NtfsFastIoWrite(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_QUERY_BASIC_INFO)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoQueryBasicInfo(
@@ -135,6 +147,8 @@ NtfsFastIoQueryBasicInfo(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_QUERY_STANDARD_INFO)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoQueryStandardInfo(
@@ -152,6 +166,8 @@ NtfsFastIoQueryStandardInfo(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_QUERY_NETWORK_OPEN_INFO)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoQueryNetworkOpenInfo(
@@ -169,12 +185,13 @@ NtfsFastIoQueryNetworkOpenInfo(
     return FALSE;
 }
 
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoQueryDirectory(
     _In_ PFILE_OBJECT FileObject,
     _In_ BOOLEAN Wait,
-    _In_ PVOID Buffer,
+    _Out_writes_bytes_(Length) PVOID Buffer,
     _In_ ULONG Length,
     _In_ FILE_INFORMATION_CLASS FileInformationClass,
     _In_ BOOLEAN ReturnSingleEntry,
@@ -225,10 +242,12 @@ NtfsFastIoDetachDevice(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_QUERY_OPEN)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoQueryOpen(
-    _In_ PIRP Irp,
+    _Inout_ PIRP Irp,
     _Out_ PFILE_NETWORK_OPEN_INFORMATION NetworkInformation,
     _In_ PDEVICE_OBJECT DeviceObject)
 {
@@ -238,6 +257,8 @@ NtfsFastIoQueryOpen(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_PREPARE_MDL_WRITE)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoPrepareMdlWrite(
@@ -245,7 +266,7 @@ NtfsFastIoPrepareMdlWrite(
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _Out_ PMDL *MdlChain,
+    _Outptr_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject)
 {
@@ -259,6 +280,7 @@ NtfsFastIoPrepareMdlWrite(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_MDL_WRITE_COMPLETE)
 BOOLEAN
 NTAPI
 NtfsFastIoMdlWriteComplete(
@@ -274,6 +296,7 @@ NtfsFastIoMdlWriteComplete(
     return FALSE;
 }
 
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoReadCompressed(
@@ -281,8 +304,8 @@ NtfsFastIoReadCompressed(
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _Out_ PVOID Buffer,
-    _Out_ PMDL *MdlChain,
+    _Out_writes_bytes_(Length) PVOID Buffer,
+    _Outptr_result_maybenull_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject)
 {
@@ -297,6 +320,7 @@ NtfsFastIoReadCompressed(
     return FALSE;
 }
 
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoWriteCompressed(
@@ -304,8 +328,8 @@ NtfsFastIoWriteCompressed(
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _In_ PVOID Buffer,
-    _Out_ PMDL *MdlChain,
+    _In_reads_bytes_(Length) PVOID Buffer,
+    _Outptr_result_maybenull_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject)
 {
@@ -320,6 +344,8 @@ NtfsFastIoWriteCompressed(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_MDL_READ)
+_Success_(return != FALSE)
 BOOLEAN
 NTAPI
 NtfsFastIoMdlRead(
@@ -327,7 +353,7 @@ NtfsFastIoMdlRead(
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _Out_ PMDL *MdlChain,
+    _Outptr_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject)
 {
@@ -341,6 +367,7 @@ NtfsFastIoMdlRead(
     return FALSE;
 }
 
+_Function_class_(FAST_IO_MDL_READ_COMPLETE)
 BOOLEAN
 NTAPI
 NtfsFastIoMdlReadComplete(

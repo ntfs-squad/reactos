@@ -10,6 +10,7 @@
 #include "ntfspch.h"
 
 DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
+_Requires_exclusive_lock_held_(MountedVolumesResource)
 VOID
 NtfsTryReleaseVolumeContext(
     _In_ PVolumeContextBlock VolumeCB)
@@ -110,6 +111,7 @@ Unlock: ;
 }
 
 CODE_SEG("PAGE")
+_Requires_lock_held_(_Global_critical_region_)
 VOID
 NtfsPruneMountedVolumes(VOID)
 {

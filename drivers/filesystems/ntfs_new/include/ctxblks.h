@@ -94,5 +94,6 @@ C_ASSERT(FIELD_OFFSET(FileContextBlockEx, FileContext) == 0);
 VOID
 NtfsReleaseFileContext(_In_ PIRP Irp);
 
+_Requires_lock_held_(_Global_critical_region_)
 VOID
 NtfsPruneMountedVolumes(VOID);

@@ -228,33 +228,35 @@ NTSTATUS
 NtfsFileRecordGetAttribute(
     _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name,
-    _Outptr_result_maybenull_ PAttribute* TargetAttribute);
+    _In_opt_z_ PWSTR Name,
+    _Outptr_ PAttribute* TargetAttribute);
 
 NTSTATUS
 NtfsFileRecordGetResidentAttributeData(
     _In_     PNtfsFileRecord Fr,
     _In_     AttributeType Type,
-    _In_opt_ PWSTR Name,
-    _Out_    PUCHAR* Data);
+    _In_opt_z_ PWSTR Name,
+    _Outptr_ PUCHAR* Data);
 
+_Ret_maybenull_
 PDataRun
 NtfsFileRecordFindNonResidentDataFromAttribute(
     _In_ NtfsFileRecord* FileRecord,
     _In_ PAttribute DataAttr);
 
+_Ret_maybenull_
 PDataRun
 NtfsFileRecordFindNonResidentData(
     _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name);
+    _In_opt_z_ PWSTR Name);
 
 NTSTATUS
 NtfsFileRecordCopyData(
     _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name,
-    _In_ PUCHAR Buffer,
+    _In_opt_z_ PWSTR Name,
+    _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset);
 
@@ -262,7 +264,7 @@ NTSTATUS
 NtfsFileRecordCopyDataFromAttribute(
     _In_ NtfsFileRecord* FileRecord,
     _In_ PAttribute Attr,
-    _In_ PUCHAR Buffer,
+    _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset);
 
@@ -270,16 +272,16 @@ NTSTATUS
 NtfsFileRecordWriteFileData(
     _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType AttrType,
-    _In_opt_ PWSTR StreamName,
-    _In_ PUCHAR Buffer,
+    _In_opt_z_ PWSTR StreamName,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONG Length,
-    _In_ PLARGE_INTEGER Offset);
+    _Inout_ PLARGE_INTEGER Offset);
 
 NTSTATUS
 NtfsFileRecordUpdateResidentData(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ PAttribute TargetAttribute,
-    _In_ PUCHAR Buffer,
+    _Inout_ PAttribute TargetAttribute,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
     _In_ PULONG Length,
     _In_ ULONGLONG Offset);
 
@@ -297,7 +299,7 @@ NTSTATUS
 NtfsProbePartition(
     _In_      PNtfsDevice Device,
     _In_opt_  PNtfsConfiguration Configuration,
-    _Out_opt_ PNtfsVolume* VolumeOut,
+    _Outptr_opt_ PNtfsVolume* VolumeOut,
     _Out_opt_ PBootSector BootSectorOut);
 
 /* Volume functions */
@@ -340,15 +342,15 @@ NTSTATUS
 NtfsVolumeGetFileRecord(
     _In_ PNtfsVolume DiskVolume,
     _In_ ULONGLONG FileRecordNumber,
-    _Out_ PNtfsFileRecord* File);
+    _Outptr_ PNtfsFileRecord* File);
 
 NTSTATUS
 NtfsVolumeGetFileRecordFromQuery(
     _In_ PNtfsVolume DiskVolume,
-    _In_ PWCHAR Query,
-    _Out_ PNtfsFileRecord* File,
+    _In_z_ PWCHAR Query,
+    _Outptr_ PNtfsFileRecord* File,
     _Out_ AttributeType* RequestedType,
-    _Out_ PWSTR* RequestedStream);
+    _Outptr_result_maybenull_ PWSTR* RequestedStream);
 
 VOID
 NtfsVolumeGetVersion(
@@ -366,7 +368,7 @@ NtfsVolumeGetSerialNumber(
 NTSTATUS
 NtfsVolumeGetVolumeLabel(
     _In_ PNtfsVolume DiskVolume,
-    _Out_ PWSTR VolumeLabel,
+    _Out_writes_bytes_(*Length) PWSTR VolumeLabel,
     _Inout_ PUSHORT Length);
 
 BOOLEAN
@@ -376,7 +378,7 @@ NtfsVolumeIsReadOnly(
 NTSTATUS
 NtfsVolumeSetVolumeLabel(
     _In_ PNtfsVolume DiskVolume,
-    _In_ PWSTR VolumeLabel,
+    _In_reads_bytes_(Length) PWSTR VolumeLabel,
     _In_ ULONG Length);
 
 #ifdef __cplusplus

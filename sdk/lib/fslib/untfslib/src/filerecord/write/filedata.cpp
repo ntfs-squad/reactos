@@ -14,10 +14,10 @@
 NTSTATUS
 FileRecord::WriteFileData(
     _In_     AttributeType AttrType,
-    _In_opt_ PWSTR StreamName,
-    _In_     PUCHAR Buffer,
+    _In_opt_z_ PWSTR StreamName,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_  PULONG Length,
-    _In_     PLARGE_INTEGER Offset)
+    _Inout_ PLARGE_INTEGER Offset)
 {
     NTSTATUS Status;
     PAttribute TargetAttribute;
@@ -94,8 +94,8 @@ FileRecord::WriteFileData(
 NTSTATUS
 FileRecord::UpdateNonResidentData(
     _In_ PAttribute TargetAttribute,
-    _In_ PUCHAR Buffer,
-    _In_ PULONG Length,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
+    _Inout_ PULONG Length,
     _In_ ULONGLONG Offset)
 {
     NTSTATUS Status;

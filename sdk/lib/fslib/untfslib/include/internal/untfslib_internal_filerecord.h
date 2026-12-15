@@ -33,33 +33,35 @@ public:
     NTSTATUS
     GetAttribute(
         _In_ AttributeType Type,
-        _In_opt_ PCWSTR Name,
-        _Outptr_result_maybenull_ PAttribute* TargetAttribute);
+        _In_opt_z_ PCWSTR Name,
+        _Outptr_ PAttribute* TargetAttribute);
     NTSTATUS
     GetResidentAttributeData(
         _In_ AttributeType Type,
-        _In_opt_ PWSTR Name,
-        _Out_ PUCHAR *Data);
+        _In_opt_z_ PWSTR Name,
+        _Outptr_ PUCHAR *Data);
+    _Ret_maybenull_
     PDataRun
     FindNonResidentData(
         _In_ PAttribute DataAttr);
+    _Ret_maybenull_
     PDataRun
     FindNonResidentData(
         _In_ AttributeType Type,
-        _In_opt_ PWSTR Name);
+        _In_opt_z_ PWSTR Name);
 
     // ./copy.cpp
     NTSTATUS
     CopyData(
         _In_ AttributeType Type,
-        _In_opt_ PWSTR Name,
-        _In_ PUCHAR Buffer,
+        _In_opt_z_ PWSTR Name,
+        _Out_writes_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
     NTSTATUS
     CopyData(
         _In_ PAttribute Attr,
-        _In_ PUCHAR Buffer,
+        _Out_writes_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
 
@@ -67,14 +69,14 @@ public:
     NTSTATUS
     WriteFileData(
         _In_ AttributeType AttrType,
-        _In_opt_ PWSTR StreamName,
-        _In_ PUCHAR Buffer,
+        _In_opt_z_ PWSTR StreamName,
+        _In_reads_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONG Length,
-        _In_ PLARGE_INTEGER Offset);
+        _Inout_ PLARGE_INTEGER Offset);
     NTSTATUS
     UpdateResidentData(
-        _In_ PAttribute TargetAttribute,
-        _In_ PUCHAR Buffer,
+        _Inout_ PAttribute TargetAttribute,
+        _In_reads_bytes_(*Length) PUCHAR Buffer,
         _In_ PULONG Length,
         _In_ ULONGLONG Offset = 0);
 
@@ -87,8 +89,8 @@ private:
     NTSTATUS
     UpdateNonResidentData(
         _In_ PAttribute TargetAttribute,
-        _In_ PUCHAR Buffer,
-        _In_ PULONG Length,
+        _In_reads_bytes_(*Length) PUCHAR Buffer,
+        _Inout_ PULONG Length,
         _In_ ULONGLONG Offset = 0);
 };
 
@@ -138,7 +140,7 @@ private:
     NTSTATUS
     Fixup(
         _In_ FixupAction Action,
-        _In_ PNtfsRecordHeader Header);
+        _Inout_ PNtfsRecordHeader Record);
     NTSTATUS
     CreateNode(
         _In_ PFileRecord File,
@@ -152,25 +154,27 @@ private:
     LoadNodeEntries(
         _In_ PFileRecord File,
         _In_opt_ PAttribute IndexAllocation,
-        _In_ const IndexNodeHeader* Header,
+        _In_reads_bytes_(HeaderBytes) const IndexNodeHeader* Header,
         _In_ ULONG HeaderBytes,
         _Inout_ PBTreeNode Node,
         _In_opt_ PBTreeKey ParentKey);
     BOOLEAN
     DoesFileNameMatch(
-        PUNICODE_STRING NameFilter,
-        PBTreeKey Key,
-        BOOLEAN IgnoreCase = TRUE);
+        _Inout_opt_ PUNICODE_STRING NameFilter,
+        _In_ PBTreeKey Key,
+        _In_ BOOLEAN IgnoreCase = TRUE);
+    _Ret_maybenull_
     PBTreeKey
     GetShortNameKey(
         _In_ PBTreeKey Key,
         _In_ BOOLEAN SkipNonShortNames = TRUE);
 
     // ./find.cpp
+    _Ret_maybenull_
     PBTreeKey
     FindKeyInNode(
-        PUNICODE_STRING FileName,
-        PBTreeKey Key);
+        _Inout_ PUNICODE_STRING FileName,
+        _In_opt_ PBTreeKey Key);
 
     // ./util.cpp
     BOOLEAN
@@ -178,7 +182,7 @@ private:
         _In_ WCHAR Char);
     BOOLEAN
     IsLegal8Dot3ShortName(
-        _In_ PWSTR Buffer,
+        _In_reads_(Length) PWSTR Buffer,
         _In_ USHORT Length);
 };
 #endif // __cplusplus

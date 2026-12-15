@@ -9,11 +9,12 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-FileRecord::CopyData(_In_     AttributeType Type,
-                     _In_opt_ PWSTR Name,
-                     _In_     PUCHAR Buffer,
-                     _Inout_  PULONGLONG Length,
-                     _In_     ULONGLONG Offset)
+FileRecord::CopyData(
+    _In_     AttributeType Type,
+    _In_opt_z_ PWSTR Name,
+    _Out_writes_bytes_(*Length) PUCHAR Buffer,
+    _Inout_  PULONGLONG Length,
+    _In_     ULONGLONG Offset)
 {
     PAttribute Attr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
@@ -23,10 +24,11 @@ FileRecord::CopyData(_In_     AttributeType Type,
 }
 
 NTSTATUS
-FileRecord::CopyData(_In_    PAttribute Attr,
-                     _In_    PUCHAR Buffer,
-                     _Inout_ PULONGLONG Length,
-                     _In_    ULONGLONG Offset)
+FileRecord::CopyData(
+    _In_    PAttribute Attr,
+    _Out_writes_bytes_(*Length) PUCHAR Buffer,
+    _Inout_ PULONGLONG Length,
+    _In_    ULONGLONG Offset)
 {
     NTSTATUS Status;
     ULONG BytesToRead, BytesRead, BytesInRun;

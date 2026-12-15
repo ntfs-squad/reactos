@@ -26,8 +26,8 @@ Header->ActualSize - OldAttribute->Length + UpdatedAttributeSize(OldAttribute, N
 // NOTE: ATTRIBUTES ARE ALIGNED TO 8-BYTE BOUNDARIES!!!
 
 NTSTATUS
-FileRecord::UpdateResidentData(_In_ PAttribute TargetAttribute,
-                               _In_ PUCHAR Buffer,
+FileRecord::UpdateResidentData(_Inout_ PAttribute TargetAttribute,
+                               _In_reads_bytes_(*Length) PUCHAR Buffer,
                                _In_ PULONG Length,
                                _In_ ULONGLONG  Offset)
 {

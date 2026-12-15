@@ -306,7 +306,7 @@ NTSTATUS
 NtfsReadVolume(_In_    PNtfsDevice Device,
                _In_    ULONGLONG Offset,
                _In_    ULONGLONG Length,
-               _Inout_ PUCHAR Buffer)
+               _Out_writes_bytes_all_(Length) PUCHAR Buffer)
 {
     return AccessVolume(Device, Offset, Length, Buffer, FALSE);
 }
@@ -315,7 +315,7 @@ NTSTATUS
 NtfsWriteVolume(_In_    PNtfsDevice Device,
                 _In_    ULONGLONG Offset,
                 _In_    ULONGLONG Length,
-                _Inout_ PUCHAR Buffer)
+                _In_reads_bytes_(Length) PUCHAR Buffer)
 {
     return AccessVolume(Device, Offset, Length, Buffer, TRUE);
 }

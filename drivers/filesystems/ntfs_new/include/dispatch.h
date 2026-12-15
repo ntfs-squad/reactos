@@ -4,6 +4,7 @@ VOID
 NTAPI
 NtfsUnload(_In_ _Unreferenced_parameter_ PDRIVER_OBJECT DriverObject);
 
+_Function_class_(DRIVER_INITIALIZE)
 NTSTATUS
 NTAPI
 DriverEntry(_In_ PDRIVER_OBJECT DriverObject,
@@ -21,10 +22,10 @@ _Function_class_(DRIVER_DISPATCH)
 NTSTATUS
 NTAPI
 NtfsFsdLockControl(_In_    PDEVICE_OBJECT VolumeDeviceObject,
-                   _Inout_ PIRP Irp)
+                   _Inout_ PIRP Irp);
 
 _Function_class_(IRP_MJ_DEVICE_CONTROL)
-_Function_class_(DRIVER_DISPATCH);
+_Function_class_(DRIVER_DISPATCH)
 NTSTATUS
 NTAPI
 NtfsFsdDeviceControl(_In_    PDEVICE_OBJECT VolumeDeviceObject,
@@ -38,20 +39,22 @@ NtfsFsdShutdown (_In_    PDEVICE_OBJECT VolumeDeviceObject,
                  _Inout_ PIRP Irp);
 // io/fastio
 BOOLEAN NTAPI
-NtfsAcqLazyWrite(PVOID Context,
-                 BOOLEAN Wait);
+NtfsAcqLazyWrite(_In_ PVOID Context,
+                 _In_ BOOLEAN Wait);
 
 VOID NTAPI
-NtfsRelLazyWrite(PVOID Context);
+NtfsRelLazyWrite(_In_ PVOID Context);
 
 BOOLEAN NTAPI
-NtfsAcqReadAhead(PVOID Context,
-                 BOOLEAN Wait);
+NtfsAcqReadAhead(_In_ PVOID Context,
+                 _In_ BOOLEAN Wait);
 
 VOID NTAPI
-NtfsRelReadAhead(PVOID Context);
+NtfsRelReadAhead(_In_ PVOID Context);
 
 // FastIo function declarations
+_Function_class_(FAST_IO_CHECK_IF_POSSIBLE)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoCheckIfPossible(
     _In_ PFILE_OBJECT FileObject,
@@ -63,6 +66,8 @@ NtfsFastIoCheckIfPossible(
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_READ)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoRead(
     _In_ PFILE_OBJECT FileObject,
@@ -70,10 +75,12 @@ NtfsFastIoRead(
     _In_ ULONG Length,
     _In_ BOOLEAN Wait,
     _In_ ULONG LockKey,
-    _Out_ PVOID Buffer,
+    _Out_writes_bytes_(Length) PVOID Buffer,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_WRITE)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoWrite(
     _In_ PFILE_OBJECT FileObject,
@@ -81,10 +88,12 @@ NtfsFastIoWrite(
     _In_ ULONG Length,
     _In_ BOOLEAN Wait,
     _In_ ULONG LockKey,
-    _In_ PVOID Buffer,
+    _In_reads_bytes_(Length) PVOID Buffer,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_QUERY_BASIC_INFO)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoQueryBasicInfo(
     _In_ PFILE_OBJECT FileObject,
@@ -93,6 +102,8 @@ NtfsFastIoQueryBasicInfo(
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_QUERY_STANDARD_INFO)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoQueryStandardInfo(
     _In_ PFILE_OBJECT FileObject,
@@ -101,6 +112,8 @@ NtfsFastIoQueryStandardInfo(
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_QUERY_NETWORK_OPEN_INFO)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoQueryNetworkOpenInfo(
     _In_ PFILE_OBJECT FileObject,
@@ -109,11 +122,12 @@ NtfsFastIoQueryNetworkOpenInfo(
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoQueryDirectory(
     _In_ PFILE_OBJECT FileObject,
     _In_ BOOLEAN Wait,
-    _In_ PVOID Buffer,
+    _Out_writes_bytes_(Length) PVOID Buffer,
     _In_ ULONG Length,
     _In_ FILE_INFORMATION_CLASS FileInformationClass,
     _In_ BOOLEAN ReturnSingleEntry,
@@ -135,22 +149,27 @@ NtfsFastIoDetachDevice(
     _In_ PDEVICE_OBJECT SourceDevice,
     _In_ PDEVICE_OBJECT TargetDevice);
 
+_Function_class_(FAST_IO_QUERY_OPEN)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoQueryOpen(
-    _In_ PIRP Irp,
+    _Inout_ PIRP Irp,
     _Out_ PFILE_NETWORK_OPEN_INFORMATION NetworkInformation,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_PREPARE_MDL_WRITE)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoPrepareMdlWrite(
     _In_ PFILE_OBJECT FileObject,
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _Out_ PMDL *MdlChain,
+    _Outptr_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_MDL_WRITE_COMPLETE)
 BOOLEAN NTAPI
 NtfsFastIoMdlWriteComplete(
     _In_ PFILE_OBJECT FileObject,
@@ -158,38 +177,43 @@ NtfsFastIoMdlWriteComplete(
     _In_ PMDL MdlChain,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoReadCompressed(
     _In_ PFILE_OBJECT FileObject,
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _Out_ PVOID Buffer,
-    _Out_ PMDL *MdlChain,
+    _Out_writes_bytes_(Length) PVOID Buffer,
+    _Outptr_result_maybenull_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoWriteCompressed(
     _In_ PFILE_OBJECT FileObject,
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _In_ PVOID Buffer,
-    _Out_ PMDL *MdlChain,
+    _In_reads_bytes_(Length) PVOID Buffer,
+    _Outptr_result_maybenull_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_MDL_READ)
+_Success_(return != FALSE)
 BOOLEAN NTAPI
 NtfsFastIoMdlRead(
     _In_ PFILE_OBJECT FileObject,
     _In_ PLARGE_INTEGER FileOffset,
     _In_ ULONG Length,
     _In_ ULONG LockKey,
-    _Out_ PMDL *MdlChain,
+    _Outptr_ PMDL *MdlChain,
     _Out_ PIO_STATUS_BLOCK IoStatus,
     _In_ PDEVICE_OBJECT DeviceObject);
 
+_Function_class_(FAST_IO_MDL_READ_COMPLETE)
 BOOLEAN NTAPI
 NtfsFastIoMdlReadComplete(
     _In_ PFILE_OBJECT FileObject,
@@ -298,8 +322,8 @@ NtfsFsdQueryVolumeInformation(_In_    PDEVICE_OBJECT VolumeDeviceObject,
 
 _Requires_lock_held_(_Global_critical_region_)
 NTSTATUS
-NtfsMountVolume(IN PDEVICE_OBJECT TargetDeviceObject,
-                IN PVPB Vpb);
+NtfsMountVolume(_In_ PDEVICE_OBJECT TargetDeviceObject,
+                _Inout_ PVPB Vpb);
 
 _Function_class_(IRP_MJ_SET_VOLUME_INFORMATION)
 _Function_class_(DRIVER_DISPATCH)
@@ -319,19 +343,19 @@ NTSTATUS
 ReadDisk(_In_    PDEVICE_OBJECT DeviceToRead,
          _In_    ULONGLONG Offset,
          _In_    ULONG Length,
-         _Inout_ PUCHAR Buffer);
+         _Out_writes_bytes_all_(Length) PUCHAR Buffer);
 
 NTSTATUS
 WriteDisk(_In_    PDEVICE_OBJECT DeviceToWrite,
           _In_    ULONGLONG Offset,
           _In_    ULONG Length,
-          _In_    PUCHAR Buffer);
+          _In_reads_bytes_(Length) PUCHAR Buffer);
 
 NTSTATUS
 DeviceIoControl(_In_    PDEVICE_OBJECT DeviceObject,
                 _In_    ULONG ControlCode,
-                _In_    PVOID InputBuffer,
+                _In_reads_bytes_opt_(InputBufferSize) PVOID InputBuffer,
                 _In_    ULONG InputBufferSize,
-                _Inout_ PVOID OutputBuffer,
-                _Inout_ PULONG OutputBufferSize,
+                _Out_opt_ PVOID OutputBuffer,
+                _Inout_opt_ PULONG OutputBufferSize,
                 _In_    BOOLEAN Override);

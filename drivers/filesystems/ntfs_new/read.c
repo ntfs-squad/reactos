@@ -14,7 +14,7 @@ NTSTATUS
 ReadVolumeFile(
     _In_ PDEVICE_OBJECT VolumeDeviceObject,
     _Inout_ PIRP Irp,
-    _In_ PULONG Information)
+    _Out_ PULONG Information)
 {
     NTSTATUS Status;
     IO_STATUS_BLOCK IoStatus;

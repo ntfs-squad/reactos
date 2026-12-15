@@ -128,11 +128,12 @@ NtfsDiskInitializeKm(
 }
 
 static
+_Function_class_(IO_COMPLETION_ROUTINE)
 NTSTATUS
 NTAPI
 BypassCompletion(_In_ PDEVICE_OBJECT DeviceObject,
                  _In_ PIRP Irp,
-                 _In_ PVOID Context)
+                 _Inout_ PVOID Context)
 {
     UNREFERENCED_PARAMETER(DeviceObject);
     UNREFERENCED_PARAMETER(Irp);
@@ -241,7 +242,6 @@ AccessVolume(_In_ ULONG MajorFunction,
     PUCHAR TemporaryBuffer;
     ULONGLONG AlignedOffset, AlignedLength;
     const ULONG BytesPerSector = Device->BytesPerSector;
-
     ASSERT(MajorFunction == IRP_MJ_READ || MajorFunction == IRP_MJ_WRITE);
 
     if (!Length)
@@ -331,7 +331,7 @@ NTSTATUS
 NtfsReadVolume(_In_    PNtfsDevice Device,
                _In_    ULONGLONG Offset,
                _In_    ULONGLONG Length,
-               _Inout_ PUCHAR Buffer)
+               _Out_writes_bytes_all_(Length) PUCHAR Buffer)
 {
     return AccessVolume(IRP_MJ_READ, Device, Offset, Length, Buffer);
 }
@@ -340,7 +340,7 @@ NTSTATUS
 NtfsWriteVolume(_In_    PNtfsDevice Device,
                 _In_    ULONGLONG Offset,
                 _In_    ULONGLONG Length,
-                _Inout_ PUCHAR Buffer)
+                _In_reads_bytes_(Length) PUCHAR Buffer)
 {
     return AccessVolume(IRP_MJ_WRITE, Device, Offset, Length, Buffer);
 }

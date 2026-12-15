@@ -13,4 +13,3 @@ NtfsDiskInitializeKm(
 #ifdef __cplusplus
 }
 #endif
-

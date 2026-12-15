@@ -38,8 +38,8 @@ NTSTATUS
 NtfsFileRecordGetAttribute(
     _In_ PNtfsFileRecord Fr,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name,
-    _Outptr_result_maybenull_ PAttribute* TargetAttribute)
+    _In_opt_z_ PWSTR Name,
+    _Outptr_ PAttribute* TargetAttribute)
 {
     return reinterpret_cast<PFileRecord>(Fr)->GetAttribute(Type, Name, TargetAttribute);
 }
@@ -48,12 +48,13 @@ NTSTATUS
 NtfsFileRecordGetResidentAttributeData(
     _In_     PNtfsFileRecord Fr,
     _In_     AttributeType Type,
-    _In_opt_ PWSTR Name,
-    _Out_    PUCHAR *Data)
+    _In_opt_z_ PWSTR Name,
+    _Outptr_ PUCHAR *Data)
 {
     return reinterpret_cast<PFileRecord>(Fr)->GetResidentAttributeData(Type, Name, Data);
 }
 
+_Ret_maybenull_
 PDataRun
 NtfsFileRecordFindNonResidentDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
@@ -62,11 +63,12 @@ NtfsFileRecordFindNonResidentDataFromAttribute(
     return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(DataAttr);
 }
 
+_Ret_maybenull_
 PDataRun
 NtfsFileRecordFindNonResidentData(
     _In_ PNtfsFileRecord Fr,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name)
+    _In_opt_z_ PWSTR Name)
 {
     return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(Type, Name);
 }
@@ -75,8 +77,8 @@ NTSTATUS
 NtfsFileRecordCopyData(
     _In_ PNtfsFileRecord Fr,
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name,
-    _In_ PUCHAR Buffer,
+    _In_opt_z_ PWSTR Name,
+    _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
@@ -87,7 +89,7 @@ NTSTATUS
 NtfsFileRecordCopyDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
     _In_ PAttribute Attr,
-    _In_ PUCHAR Buffer,
+    _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
@@ -98,10 +100,10 @@ NTSTATUS
 NtfsFileRecordWriteFileData(
     _In_ PNtfsFileRecord Fr,
     _In_ AttributeType AttrType,
-    _In_opt_ PWSTR StreamName,
-    _In_ PUCHAR Buffer,
+    _In_opt_z_ PWSTR StreamName,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONG Length,
-    _In_ PLARGE_INTEGER Offset)
+    _Inout_ PLARGE_INTEGER Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->WriteFileData(AttrType, StreamName, Buffer, Length, Offset);
 }
@@ -109,8 +111,8 @@ NtfsFileRecordWriteFileData(
 NTSTATUS
 NtfsFileRecordUpdateResidentData(
     _In_ PNtfsFileRecord Fr,
-    _In_ PAttribute TargetAttribute,
-    _In_ PUCHAR Buffer,
+    _Inout_ PAttribute TargetAttribute,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
     _In_ PULONG Length,
     _In_ ULONGLONG Offset)
 {

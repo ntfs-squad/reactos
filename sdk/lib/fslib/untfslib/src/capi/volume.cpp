@@ -60,7 +60,7 @@ NTSTATUS
 NtfsVolumeGetFileRecord(
     _In_  PNtfsVolume DiskVolume,
     _In_  ULONGLONG FileRecordNumber,
-    _Out_ PNtfsFileRecord* File)
+    _Outptr_ PNtfsFileRecord* File)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetFileRecord(FileRecordNumber,
                                                                 reinterpret_cast<PFileRecord*>(File));
@@ -69,10 +69,10 @@ NtfsVolumeGetFileRecord(
 NTSTATUS
 NtfsVolumeGetFileRecordFromQuery(
     _In_ PNtfsVolume DiskVolume,
-    _In_ PWCHAR Query,
-    _Out_ PNtfsFileRecord* File,
+    _In_z_ PWCHAR Query,
+    _Outptr_ PNtfsFileRecord* File,
     _Out_ AttributeType* RequestedType,
-    _Out_ PWSTR* RequestedStream)
+    _Outptr_result_maybenull_ PWSTR* RequestedStream)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetFileRecordFromQuery(Query,
                                                                          reinterpret_cast<PFileRecord*>(File),
@@ -115,7 +115,7 @@ NtfsVolumeGetSerialNumber(
 NTSTATUS
 NtfsVolumeGetVolumeLabel(
     _In_ PNtfsVolume DiskVolume,
-    _Out_ PWSTR VolumeLabel,
+    _Out_writes_bytes_(*Length) PWSTR VolumeLabel,
     _Inout_ PUSHORT Length)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetVolumeLabel(VolumeLabel, Length);
@@ -131,7 +131,7 @@ NtfsVolumeIsReadOnly(
 NTSTATUS
 NtfsVolumeSetVolumeLabel(
     _In_ PNtfsVolume DiskVolume,
-    _In_ PWSTR VolumeLabel,
+    _In_reads_bytes_(Length) PWSTR VolumeLabel,
     _In_ ULONG Length)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->SetVolumeLabel(VolumeLabel, Length);

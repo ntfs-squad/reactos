@@ -5,7 +5,7 @@
 #define NTFS_DEBUG
 #ifdef NTFS_DEBUG
 
-static inline void PrintNTFSBootSector(PBootSector PartBootSector)
+static inline void PrintNTFSBootSector(_In_ PBootSector PartBootSector)
 {
     DbgPrint("OEM ID            %s\n", PartBootSector->OEM_ID);
     DbgPrint("Bytes per sector  %ld\n", PartBootSector->BytesPerSector);
@@ -20,8 +20,8 @@ static inline void PrintNTFSBootSector(PBootSector PartBootSector)
     DbgPrint("Serial number     0x%X\n", PartBootSector->SerialNumber);
 };
 
-static inline void PrintUpCaseTable(PUCHAR UpCaseData,
-                                    ULONG Length)
+static inline void PrintUpCaseTable(_In_reads_bytes_(Length) PUCHAR UpCaseData,
+                                    _In_ ULONG Length)
 {
     DbgPrint("Offset | Value\n");
     for (ULONG i = 0; i < Length; i += 2)
@@ -30,7 +30,7 @@ static inline void PrintUpCaseTable(PUCHAR UpCaseData,
     }
 }
 
-static inline void PrintAttrDefTable(PFileRecord AttrDef)
+static inline void PrintAttrDefTable(_In_ PFileRecord AttrDef)
 {
     PAttrDefEntry TableEntry;
     PUCHAR Buffer;
@@ -65,12 +65,12 @@ static inline void PrintAttrDefTable(PFileRecord AttrDef)
     delete[] Buffer;
 }
 
-static inline void PrintFileRecordHeader(FileRecordHeader* FRH)
+static inline void PrintFileRecordHeader(_In_ FileRecordHeader* FRH)
 {
     DbgPrint("MFT Record Number: %ld\n", FRH->MFTRecordNumber);
 }
 
-static inline void PrintAttributeHeader(PAttribute Attr)
+static inline void PrintAttributeHeader(_In_ PAttribute Attr)
 {
     DbgPrint("Attribute Type:        0x%X\n", Attr->AttributeType);
     DbgPrint("Length:                %ld\n", Attr->Length);
@@ -97,7 +97,7 @@ static inline void PrintAttributeHeader(PAttribute Attr)
     }
 }
 
-static inline void PrintFilenameAttrHeader(FileNameEx* Attr)
+static inline void PrintFilenameAttrHeader(_In_ FileNameEx* Attr)
 {
     UINT64 FRN = GetFRNFromFileRef(Attr->ParentFileReference);
     UINT16 SQN = GetSQNFromFileRef(Attr->ParentFileReference);
@@ -114,7 +114,7 @@ static inline void PrintFilenameAttrHeader(FileNameEx* Attr)
     DbgPrint("Filename:        \"%S\"\n", Attr->Name);
 }
 
-static inline void PrintStdInfoEx(StandardInformationEx* StdInfo)
+static inline void PrintStdInfoEx(_In_ StandardInformationEx* StdInfo)
 {
     DbgPrint("Change Time:      %lu\n", StdInfo->ChangeTime);
     DbgPrint("Last Access Time: %lu\n", StdInfo->LastAccessTime);
@@ -122,7 +122,7 @@ static inline void PrintStdInfoEx(StandardInformationEx* StdInfo)
     DbgPrint("Creation Time:    %lu\n", StdInfo->CreationTime);
 }
 
-static inline void PrintIndexRootEx(PIndexRootEx IndexRootData)
+static inline void PrintIndexRootEx(_In_ PIndexRootEx IndexRootData)
 {
     DbgPrint("Attribute Type:            0x%X\n", IndexRootData->AttributeType);
     DbgPrint("Collation Rule:            0x%X\n", IndexRootData->CollationRule);
@@ -130,7 +130,7 @@ static inline void PrintIndexRootEx(PIndexRootEx IndexRootData)
     DbgPrint("Clusters per Index Record: %ld\n", IndexRootData->ClusPerIndexRec);
 }
 
-static inline void PrintFileCreateOptions(UINT8 Disposition, ULONG CreateOptions)
+static inline void PrintFileCreateOptions(_In_ UINT8 Disposition, _In_ ULONG CreateOptions)
 {
 #define PrintFlag(Item, Flag, FlagName) if(Item & Flag) DbgPrint("    %s\n", FlagName)
     switch (Disposition)
@@ -179,9 +179,9 @@ static inline void PrintFileCreateOptions(UINT8 Disposition, ULONG CreateOptions
 #undef PrintFlag
 }
 
-static void PrintBTreeNode(PBTreeNode Node, ULONG Depth);
+static void PrintBTreeNode(_In_ PBTreeNode Node, _In_ ULONG Depth);
 
-static void PrintBTreeKey(PBTreeKey Key, ULONG Depth)
+static void PrintBTreeKey(_In_ PBTreeKey Key, _In_ ULONG Depth)
 {
     for (ULONG i = 0; i < Depth; i++)
         DbgPrint("    ");
@@ -207,7 +207,7 @@ static void PrintBTreeKey(PBTreeKey Key, ULONG Depth)
         PrintBTreeNode(Key->ChildNode, (Depth + 1));
 }
 
-static void PrintBTreeNode(PBTreeNode Node, ULONG Depth)
+static void PrintBTreeNode(_In_ PBTreeNode Node, _In_ ULONG Depth)
 {
     PBTreeKey CurrentKey = Node->FirstKey;
     while(CurrentKey)

@@ -13,10 +13,10 @@ NTSTATUS
 DeviceIoControl(
     _In_    PDEVICE_OBJECT DeviceObject,
     _In_    ULONG ControlCode,
-    _In_    PVOID InputBuffer,
+    _In_reads_bytes_opt_(InputBufferSize) PVOID InputBuffer,
     _In_    ULONG InputBufferSize,
-    _Inout_ PVOID OutputBuffer,
-    _Inout_ PULONG OutputBufferSize,
+    _Out_opt_ PVOID OutputBuffer,
+    _Inout_opt_ PULONG OutputBufferSize,
     _In_    BOOLEAN Override)
 {
     PAGED_CODE();

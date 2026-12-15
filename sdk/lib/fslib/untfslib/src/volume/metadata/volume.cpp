@@ -10,7 +10,7 @@
 
 NTSTATUS
 Volume::GetVolumeLabel(
-    _Inout_ PWSTR   VolumeLabel,
+    _Out_writes_bytes_(*Length) PWSTR VolumeLabel,
     _Inout_ PUSHORT Length)
 {
     NTSTATUS Status;
@@ -50,7 +50,7 @@ Done:
 
 NTSTATUS
 Volume::SetVolumeLabel(
-    _In_ PWSTR VolumeLabel,
+    _In_reads_bytes_(Length) PWSTR VolumeLabel,
     _In_ ULONG Length)
 {
     NTSTATUS Status;

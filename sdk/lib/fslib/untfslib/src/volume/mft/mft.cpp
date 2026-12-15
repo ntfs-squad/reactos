@@ -148,7 +148,7 @@ Volume::MasterFileTable::CalculateMftZoneEndLCN()
 
 NTSTATUS
 Volume::MasterFileTable::WriteFileRecordToMFT(
-    _In_ PFileRecord File)
+    _Inout_ PFileRecord File)
 {
     NTSTATUS Status;
     LARGE_INTEGER FileRecordOffset;

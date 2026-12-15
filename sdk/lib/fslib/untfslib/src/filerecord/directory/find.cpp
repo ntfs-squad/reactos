@@ -8,9 +8,11 @@
 
 #include "untfslib_internal.h"
 
-static LONG
-CompareName(const PUNICODE_STRING FileName,
-            PFileNameEx IndexFileName)
+static
+LONG
+CompareName(
+    _In_ const PUNICODE_STRING FileName,
+    _In_ PFileNameEx IndexFileName)
 {
     const USHORT Length = IndexFileName->NameLength * sizeof(WCHAR);
     const UNICODE_STRING IndexName = {Length, Length, IndexFileName->Name};
@@ -18,10 +20,11 @@ CompareName(const PUNICODE_STRING FileName,
     return RtlCompareUnicodeString(FileName, &IndexName, TRUE);
 }
 
+_Ret_maybenull_
 PBTreeKey
 FileRecord::Directory::FindKeyInNode(
-    PUNICODE_STRING FileName,
-    PBTreeKey Key)
+    _Inout_ PUNICODE_STRING FileName,
+    _In_opt_ PBTreeKey Key)
 {
     for (PBTreeKey CurrentKey = Key; CurrentKey; CurrentKey = CurrentKey->NextKey)
     {

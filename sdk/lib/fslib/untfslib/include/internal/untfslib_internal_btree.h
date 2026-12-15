@@ -30,6 +30,7 @@ typedef struct BTreeKey
 
     bool IsLastEntry() const { return (Entry->Flags & INDEX_ENTRY_END) != 0; }
     bool IsEndOfNode() const { return IsLastEntry() && !ChildNode; }
+    _Ret_maybenull_
     BTreeKey* NextInTree() const
     {
         if (ChildNode)

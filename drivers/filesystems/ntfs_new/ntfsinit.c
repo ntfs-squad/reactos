@@ -25,6 +25,7 @@ NPAGED_LOOKASIDE_LIST AttrCtxtLookasideList;
 PDRIVER_OBJECT NtfsDriverObject;
 
 CODE_SEG("INIT")
+_Function_class_(DRIVER_INITIALIZE)
 NTSTATUS
 NTAPI
 DriverEntry(

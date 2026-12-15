@@ -92,7 +92,7 @@ CODE_SEG("PAGE")
 NTSTATUS
 GetFileNameInformation(
     _In_ PFILE_OBJECT FileObject,
-    _Out_ PFILE_NAME_INFORMATION Buffer,
+    _Out_writes_bytes_(*Length) PFILE_NAME_INFORMATION Buffer,
     _Inout_ PULONG Length)
 {
     PFileContextBlockEx FileCB = GetFileContextBlockEx(FileObject);
@@ -231,7 +231,8 @@ GetFileNetworkOpenInformation(
 static
 inline
 BOOLEAN
-ContainsWildcard(PUNICODE_STRING String)
+ContainsWildcard(
+    _In_ PUNICODE_STRING String)
 {
     USHORT charCount = (USHORT)(String->Length / sizeof(WCHAR));
     for (USHORT i = 0; i < charCount; i++)
@@ -251,7 +252,7 @@ CODE_SEG("PAGE")
 NTSTATUS
 GetFileBothDirectoryInformation(
     _In_    PIO_STACK_LOCATION IrpSp,
-    _Out_   PFILE_BOTH_DIR_INFORMATION Buffer,
+    _Out_writes_bytes_(*Length) PFILE_BOTH_DIR_INFORMATION Buffer,
     _Inout_ PULONG Length)
 {
     NTSTATUS Status;

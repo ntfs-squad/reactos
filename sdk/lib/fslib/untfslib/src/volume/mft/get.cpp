@@ -11,7 +11,7 @@
 NTSTATUS
 Volume::MasterFileTable::GetFileRecord(
     _In_ ULONGLONG FileRecordNumber,
-    _Out_ PFileRecord* File,
+    _Outptr_ PFileRecord* File,
     _In_ BOOLEAN MftMirrorPass)
 {
     NTSTATUS Status;
@@ -80,10 +80,10 @@ Done:
 NTSTATUS
 Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name,
+    _In_opt_z_ PWSTR Name,
     _In_ ULONGLONG FileRecordNumber,
-    _Out_ PFileRecord* TargetFile,
-    _Out_ PAttribute* TargetAttribute)
+    _Outptr_ PFileRecord* TargetFile,
+    _Outptr_ PAttribute* TargetAttribute)
 {
     NTSTATUS Status;
 
@@ -121,10 +121,10 @@ Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
 
 NTSTATUS
 Volume::MasterFileTable::GetFileRecordFromQuery(
-    _In_ PWCHAR Query,
-    _Out_ PFileRecord* File,
+    _In_z_ PWCHAR Query,
+    _Outptr_ PFileRecord* File,
     _Out_ AttributeType* RequestedType,
-    _Out_ PWSTR* RequestedStream)
+    _Outptr_result_maybenull_ PWSTR* RequestedStream)
 {
     NTSTATUS Status;
     PFileRecord Record;

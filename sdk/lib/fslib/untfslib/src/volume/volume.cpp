@@ -13,7 +13,7 @@ NTSTATUS
 NtfsProbePartition(
     _In_      PNtfsDevice Device,
     _In_opt_  PNtfsConfiguration Configuration,
-    _Out_opt_ PNtfsVolume* VolumeOut,
+    _Outptr_opt_ PNtfsVolume* VolumeOut,
     _Out_opt_ PBootSector BootSectorOut)
 {
     NTSTATUS Status;
@@ -224,17 +224,17 @@ Volume::GetLfsClientVersion(
 NTSTATUS
 Volume::GetFileRecord(
     _In_ ULONGLONG FileRecordNumber,
-    _Out_ PFileRecord* File)
+    _Outptr_ PFileRecord* File)
 {
     return Mft->GetFileRecord(FileRecordNumber, File);
 }
 
 NTSTATUS
 Volume::GetFileRecordFromQuery(
-    _In_ PWCHAR Query,
-    _Out_ PFileRecord* File,
+    _In_z_ PWCHAR Query,
+    _Outptr_ PFileRecord* File,
     _Out_ AttributeType* RequestedType,
-    _Out_ PWSTR* RequestedStream)
+    _Outptr_result_maybenull_ PWSTR* RequestedStream)
 {
     return Mft->GetFileRecordFromQuery(Query, File, RequestedType, RequestedStream);
 }
@@ -242,10 +242,10 @@ Volume::GetFileRecordFromQuery(
 NTSTATUS
 Volume::GetAttributeFromFileRecordNumber(
     _In_ AttributeType Type,
-    _In_opt_ PWSTR Name,
+    _In_opt_z_ PWSTR Name,
     _In_ ULONGLONG FileRecordNumber,
-    _Out_ PFileRecord* TargetFile,
-    _Out_ PAttribute* TargetAttribute)
+    _Outptr_ PFileRecord* TargetFile,
+    _Outptr_ PAttribute* TargetAttribute)
 {
     return Mft->GetAttributeFromFileRecordNumber(Type, Name, FileRecordNumber, TargetFile, TargetAttribute);
 }
@@ -268,7 +268,7 @@ Volume::GetMftInformation(
 
 NTSTATUS
 Volume::WriteFileRecord(
-    _In_ PFileRecord File)
+    _Inout_ PFileRecord File)
 {
     return Mft->WriteFileRecordToMFT(File);
 }
@@ -277,7 +277,7 @@ NTSTATUS
 Volume::ReadVolume(
     _In_    ULONGLONG Offset,
     _In_    ULONG Length,
-    _Inout_ PUCHAR Buffer)
+    _Out_writes_bytes_all_(Length) PUCHAR Buffer)
 {
     return NtfsReadVolume(&Device, Offset, Length, Buffer);
 }
@@ -286,7 +286,7 @@ NTSTATUS
 Volume::WriteVolume(
     _In_    ULONGLONG Offset,
     _In_    ULONG Length,
-    _Inout_ PUCHAR Buffer)
+    _In_reads_bytes_(Length) PUCHAR Buffer)
 {
     if (Configuration.IsReadOnly)
         return STATUS_MEDIA_WRITE_PROTECTED;

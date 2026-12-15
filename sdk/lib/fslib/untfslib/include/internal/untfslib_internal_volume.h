@@ -23,13 +23,13 @@ public:
     NTSTATUS
     GetFileRecord(
         _In_ ULONGLONG FileRecordNumber,
-        _Out_ PFileRecord* File);
+        _Outptr_ PFileRecord* File);
     NTSTATUS
     GetFileRecordFromQuery(
-        _In_ PWCHAR Query,
-        _Out_ PFileRecord* File,
+        _In_z_ PWCHAR Query,
+        _Outptr_ PFileRecord* File,
         _Out_ AttributeType* RequestedType,
-        _Out_ PWSTR* RequestedStream);
+        _Outptr_result_maybenull_ PWSTR* RequestedStream);
     NTSTATUS
     GetMftInformation(
         _Out_ PNtfsMasterFileTableInfo MftInformation) const;
@@ -38,7 +38,7 @@ public:
         _Out_ PNtfsLfsClientVersion ClientVersion) const;
     NTSTATUS
     WriteFileRecord(
-        _In_ PFileRecord File);
+        _Inout_ PFileRecord File);
 
     /**
      * Gets an attribute type value from the name of the attribute. This
@@ -49,7 +49,7 @@ public:
      */
     NTSTATUS
     GetAttributeTypeFromName(
-        _In_ PWSTR AttributeTypeName,
+        _Inout_z_ PWSTR AttributeTypeName,
         _Out_ AttributeType* Type);
 
     /**
@@ -93,7 +93,7 @@ public:
      */
     NTSTATUS
     GetVolumeLabel(
-        _Inout_ PWSTR VolumeLabel,
+        _Out_writes_bytes_(*Length) PWSTR VolumeLabel,
         _Inout_ PUSHORT Length);
 
     /**
@@ -105,7 +105,7 @@ public:
      */
     NTSTATUS
     SetVolumeLabel(
-        _In_ PWSTR VolumeLabel,
+        _In_reads_bytes_(Length) PWSTR VolumeLabel,
         _In_ ULONG Length);
 
     /**
@@ -128,7 +128,7 @@ public:
     ReadVolume(
         _In_ ULONGLONG Offset,
         _In_ ULONG Length,
-        _Inout_ PUCHAR Buffer);
+        _Out_writes_bytes_all_(Length) PUCHAR Buffer);
 
     /**
      * Writes a specified number of bytes to the volume at a given offset. The
@@ -150,7 +150,7 @@ public:
     WriteVolume(
         _In_ ULONGLONG Offset,
         _In_ ULONG Length,
-        _Inout_ PUCHAR Buffer);
+        _In_reads_bytes_(Length) PUCHAR Buffer);
     NTSTATUS
     Initialize(
         _In_ const BootSector* PartitionBootSector,
@@ -172,10 +172,10 @@ private:
     NTSTATUS
     GetAttributeFromFileRecordNumber(
         _In_ AttributeType Type,
-        _In_opt_ PWSTR Name,
+        _In_opt_z_ PWSTR Name,
         _In_ ULONGLONG FileRecordNumber,
-        _Out_ PFileRecord* TargetFile,
-        _Out_ PAttribute* TargetAttribute);
+        _Outptr_ PFileRecord* TargetFile,
+        _Outptr_ PAttribute* TargetAttribute);
     NTSTATUS
     LoadUpcaseTable();
 } *PVolume;
@@ -199,25 +199,25 @@ public:
         _In_ BOOLEAN AttemptedMftRecovery = FALSE);
     NTSTATUS
     WriteFileRecordToMFT(
-        _In_ PFileRecord File);
+        _Inout_ PFileRecord File);
     NTSTATUS
     GetFileRecord(
         _In_ ULONGLONG FileRecordNumber,
-        _Out_ PFileRecord* File,
+        _Outptr_ PFileRecord* File,
         _In_ BOOLEAN MftMirrorPass = FALSE);
     NTSTATUS
     GetFileRecordFromQuery(
-        _In_ PWCHAR Query,
-        _Out_ PFileRecord* File,
+        _In_z_ PWCHAR Query,
+        _Outptr_ PFileRecord* File,
         _Out_ AttributeType* RequestedType,
-        _Out_ PWSTR* RequestedStream);
+        _Outptr_result_maybenull_ PWSTR* RequestedStream);
     NTSTATUS
     GetAttributeFromFileRecordNumber(
         _In_ AttributeType Type,
-        _In_opt_ PWSTR Name,
+        _In_opt_z_ PWSTR Name,
         _In_ ULONGLONG FileRecordNumber,
-        _Out_ PFileRecord* TargetFile,
-        _Out_ PAttribute* TargetAttribute);
+        _Outptr_ PFileRecord* TargetFile,
+        _Outptr_ PAttribute* TargetAttribute);
 
 private:
     PVolume DiskVolume;

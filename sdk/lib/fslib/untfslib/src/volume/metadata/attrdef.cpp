@@ -10,7 +10,7 @@
 
 NTSTATUS
 Volume::GetAttributeTypeFromName(
-    _In_ PWSTR AttributeTypeName,
+    _Inout_z_ PWSTR AttributeTypeName,
     _Out_ AttributeType* Type)
 {
     NTSTATUS Status;

@@ -12,8 +12,8 @@
 /* Find Attribute Functions */
 NTSTATUS
 FileRecord::GetAttribute(_In_     AttributeType Type,
-                         _In_opt_ PCWSTR Name,
-                         _Outptr_result_maybenull_ PAttribute* TargetAttribute)
+                         _In_opt_z_ PCWSTR Name,
+                         _Outptr_ PAttribute* TargetAttribute)
 {
 #define NTFS_ATTRIBUTE_ALIGNMENT 8
     *TargetAttribute = nullptr;
@@ -166,8 +166,8 @@ FileRecord::GetAttribute(_In_     AttributeType Type,
 
 NTSTATUS
 FileRecord::GetResidentAttributeData(_In_     AttributeType Type,
-                                     _In_opt_ PWSTR Name,
-                                     _Out_    PUCHAR *Data)
+                                     _In_opt_z_ PWSTR Name,
+                                     _Outptr_ PUCHAR *Data)
 {
     PAttribute Attr;
     *Data = nullptr;
@@ -183,6 +183,7 @@ FileRecord::GetResidentAttributeData(_In_     AttributeType Type,
 }
 
 
+_Ret_maybenull_
 PDataRun
 FileRecord::FindNonResidentData(_In_ PAttribute DataAttr)
 {
@@ -288,9 +289,10 @@ FileRecord::FindNonResidentData(_In_ PAttribute DataAttr)
     return Head;
 }
 
+_Ret_maybenull_
 PDataRun
 FileRecord::FindNonResidentData(_In_     AttributeType Type,
-                                _In_opt_ PWSTR Name)
+                                _In_opt_z_ PWSTR Name)
 {
     PAttribute Attr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);

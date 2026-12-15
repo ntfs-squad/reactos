@@ -10,7 +10,7 @@ class IFixupProtected
 protected:
     static NTSTATUS FixupWorker(
         _In_ const ULONG RecordSize,
-        _In_ PNtfsRecordHeader Record,
+        _Inout_updates_bytes_(RecordSize) PNtfsRecordHeader Record,
         _In_ FixupAction Action,
         _In_reads_bytes_opt_(4) const char TypeId[4])
     {

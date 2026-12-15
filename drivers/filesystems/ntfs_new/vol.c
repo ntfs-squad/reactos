@@ -12,9 +12,9 @@ static
 DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
 NtfsGetVolumeInformation(
-    PDEVICE_OBJECT DeviceObject,
-    PFILE_FS_VOLUME_INFORMATION Buffer,
-    PULONG Length)
+    _In_ PDEVICE_OBJECT DeviceObject,
+    _Out_writes_bytes_(*Length) PFILE_FS_VOLUME_INFORMATION Buffer,
+    _Inout_ PULONG Length)
 {
     NTSTATUS Status;
     const ULONG VolumeInfoSize = FIELD_OFFSET(FILE_FS_VOLUME_INFORMATION, VolumeLabel);
@@ -65,9 +65,9 @@ static
 CODE_SEG("PAGE")
 NTSTATUS
 NtfsGetSizeInfo(
-    PDEVICE_OBJECT DeviceObject,
-    PFILE_FS_SIZE_INFORMATION Buffer,
-    PULONG Length)
+    _In_ PDEVICE_OBJECT DeviceObject,
+    _Out_ PFILE_FS_SIZE_INFORMATION Buffer,
+    _Inout_ PULONG Length)
 {
     NTSTATUS Status;
     PVolumeContextBlock VolumeCB = DeviceObject->DeviceExtension;
@@ -99,9 +99,9 @@ static
 CODE_SEG("PAGE")
 NTSTATUS
 NtfsGetAttributeInfo(
-    PDEVICE_OBJECT VolumeDeviceObject,
-    PFILE_FS_ATTRIBUTE_INFORMATION Buffer,
-    PULONG Length)
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Out_writes_bytes_(*Length) PFILE_FS_ATTRIBUTE_INFORMATION Buffer,
+    _Inout_ PULONG Length)
 {
     NTSTATUS Status;
     size_t BytesToWrite;
@@ -202,7 +202,7 @@ DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
 NtfsSetVolumeLabel(
     _In_ PDEVICE_OBJECT DeviceObject,
-    _In_ PFILE_FS_LABEL_INFORMATION NewLabel,
+    _In_reads_bytes_(Length) PFILE_FS_LABEL_INFORMATION NewLabel,
     _In_ ULONG Length)
 {
     NTSTATUS Status;
@@ -366,7 +366,7 @@ DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
 NtfsMountVolume(
     _In_ PDEVICE_OBJECT TargetDeviceObject,
-    _In_ PVPB Vpb)
+    _Inout_ PVPB Vpb)
 {
     /* A failed create can drop the last VPB reference without firing a close IRP.
      * Release these orphaned mounted volumes.
