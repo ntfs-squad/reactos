@@ -154,6 +154,7 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     LARGE_INTEGER FileRecordOffset;
 
     // TODO: Add logging here
+    // TODO: Update file timestamps
 
     // Insert the fixup array into the file record in memory.
     Status = File->Fixup(Commit);
@@ -167,28 +168,32 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     FileRecordOffset.QuadPart = (File->Header->MFTRecordNumber * FileRecordSize);
 
     // Write file record to $MFT.
-    Status = MFTFile->WriteFileData(TypeData,
-                                    NULL,
-                                    File->Data,
-                                    &FRSize,
-                                    &FileRecordOffset);
+    Status = MFTFile->WriteAttributeData(TypeData,
+                                         NULL,
+                                         File->Data,
+                                         &FRSize,
+                                         &FileRecordOffset);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to write to disk! (Status: 0x%X)\n", Status);
+        // Attempt to revert Fixup
+        File->Fixup(Apply);
         return Status;
     }
 
     if (IsFileRecordInMFTMirr(File->Header->MFTRecordNumber))
     {
         // Write file record to $MFTMirr.
-        Status = MFTMirrFile->WriteFileData(TypeData,
-                                            NULL,
-                                            File->Data,
-                                            &FRSize,
-                                            &FileRecordOffset);
+        Status = MFTMirrFile->WriteAttributeData(TypeData,
+                                                 NULL,
+                                                 File->Data,
+                                                 &FRSize,
+                                                 &FileRecordOffset);
         if (!NT_SUCCESS(Status))
         {
             DPRINT1("Unable to write to MFT Mirror! (Status: 0x%X)\n", Status);
+            // Attempt to revert Fixup
+            File->Fixup(Apply);
             return Status;
         }
     }
@@ -200,8 +205,6 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
         DPRINT1("Unable to revert fixup! (Status: 0x%X)\n", Status);
         return Status;
     }
-
-    // TODO: Update file timestamps
 
     return Status;
 }

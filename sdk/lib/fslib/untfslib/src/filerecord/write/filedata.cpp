@@ -12,83 +12,19 @@
 #define IsOffsetEndOfFile(Offset) Offset->QuadPart == -1
 
 NTSTATUS
-FileRecord::WriteFileData(
-    _In_     AttributeType AttrType,
+FileRecord::WriteAttributeData(
+    _In_ AttributeType AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_  PULONG Length,
+    _Inout_ PULONG Length,
     _Inout_ PLARGE_INTEGER Offset)
 {
-    NTSTATUS Status;
-    PAttribute TargetAttribute;
-
-    // If we aren't writing anything, don't write anything.
-    if (*Length == 0)
-        return STATUS_SUCCESS;
-
-    // Get the target attribute
-    Status = GetAttribute(AttrType, StreamName, &TargetAttribute);
-    if (!NT_SUCCESS(Status))
-    {
-        // TODO: We may need to create it in this case, let's see how this API grows up.
-        DPRINT1("WriteFileData():GetAttribute() failed!\n");
-        return Status;
-    }
-
-    // Update the offset, if needed.
-    if (IsOffsetEndOfFile(Offset))
-        Offset->QuadPart = GetAttributeDataSize(TargetAttribute);
-
-    if (!(TargetAttribute->IsNonResident))
-    {
-        /* Attribute data is resident
-         * TODO: Add journaling with LFS
-         *       Support offsets
-         */
-
-        Status = UpdateResidentData(TargetAttribute,
-                                    Buffer,
-                                    Length,
-                                    Offset->QuadPart);
-        if (Status == STATUS_BUFFER_TOO_SMALL)
-        {
-            /* Unable to write data as resident. Promote to non-resident
-             * and write the file data.
-             */
-            DPRINT1("Promoting to non-resident not supported yet!\n");
-            return Status;
-        }
-        else if (!NT_SUCCESS(Status))
-        {
-            DPRINT1("Unable to write file data!\n");
-            return Status;
-        }
-
-        // Write the file record to disk
-        Status = DiskVolume->WriteFileRecord(this);
-    }
-
-    else
-    {
-        // Attribute data is nonresident.
-
-        /* Potential improvement: Move attribute data back to resident
-         * if small enough. Note: MS NTFS does not appear to do this.
-         */
-
-        Status = UpdateNonResidentData(TargetAttribute,
-                                       Buffer,
-                                       Length,
-                                       Offset->QuadPart);
-        if (!NT_SUCCESS(Status))
-        {
-            DPRINT1("Failed to write to non resident data!\n");
-            __debugbreak();
-            return Status;
-        }
-    }
-
-    return Status;
+    UNREFERENCED_PARAMETER(AttrType);
+    UNREFERENCED_PARAMETER(StreamName);
+    UNREFERENCED_PARAMETER(Buffer);
+    UNREFERENCED_PARAMETER(Length);
+    UNREFERENCED_PARAMETER(Offset);
+    return STATUS_NOT_IMPLEMENTED;
 }
 
 NTSTATUS

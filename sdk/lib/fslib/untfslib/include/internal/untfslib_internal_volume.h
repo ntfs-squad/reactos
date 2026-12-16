@@ -155,11 +155,9 @@ public:
     Initialize(
         _In_ const BootSector* PartitionBootSector,
         _In_opt_ PNtfsConfiguration Configuration);
-
-    // ./sanity.cpp
-    // These functions will likely be removed before the driver is released.
-    void RunSanityChecks();
-    void SanityCheckBlockIO();
+    NTSTATUS
+    IsDirty(
+        _Out_ PBOOLEAN Dirty);
 
 private:
     class MasterFileTable;

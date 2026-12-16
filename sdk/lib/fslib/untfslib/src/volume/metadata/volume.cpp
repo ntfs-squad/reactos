@@ -53,34 +53,34 @@ Volume::SetVolumeLabel(
     _In_reads_bytes_(Length) PWSTR VolumeLabel,
     _In_ ULONG Length)
 {
-    NTSTATUS Status;
-    FileRecord* VolumeFile;
-    PAttribute VolumeNameAttr;
+    UNREFERENCED_PARAMETER(VolumeLabel);
+    UNREFERENCED_PARAMETER(Length);
 
-    /* Allocate memory for $Volume file record, retrieve the file record, and
-     * get a pointer to the $VOLUME_NAME attribute.
-     */
-    Status = GetAttributeFromFileRecordNumber(TypeVolumeName,
+    if (this->Configuration.IsReadOnly)
+        return STATUS_MEDIA_WRITE_PROTECTED;
+
+    // This isn't implemented yet anyways.
+    return STATUS_NOT_IMPLEMENTED;
+}
+
+NTSTATUS
+Volume::IsDirty(
+    _Out_ PBOOLEAN Dirty)
+{
+    NTSTATUS Status;
+    PFileRecord VolumeFile;
+    PAttribute VolumeInformationAttribute;
+
+    Status = GetAttributeFromFileRecordNumber(TypeVolumeInformation,
                                               NULL,
                                               _Volume,
                                               &VolumeFile,
-                                              &VolumeNameAttr);
+                                              &VolumeInformationAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
 
-    // Update the resident data attribute for volume name
-    Status = VolumeFile->UpdateResidentData(VolumeNameAttr,
-                                            (PUCHAR)VolumeLabel,
-                                            &Length);
-    if (!NT_SUCCESS(Status))
-        goto Done;
-
-    // Write the volume file to disk.
-    Status = WriteFileRecord(VolumeFile);
-    if (!NT_SUCCESS(Status))
-        goto Done;
-
-Done:
+    PVolumeInformationEx VolumeInformation = (PVolumeInformationEx)GetResidentDataPointer(VolumeInformationAttribute);
+    *Dirty = (VolumeInformation->Flags & VOL_DIRTY) != 0;
     delete VolumeFile;
     return Status;
 }

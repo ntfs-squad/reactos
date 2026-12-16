@@ -269,21 +269,13 @@ NtfsFileRecordCopyDataFromAttribute(
     _In_ ULONGLONG Offset);
 
 NTSTATUS
-NtfsFileRecordWriteFileData(
+NtfsFileRecordWriteAttributeData(
     _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONG Length,
     _Inout_ PLARGE_INTEGER Offset);
-
-NTSTATUS
-NtfsFileRecordUpdateResidentData(
-    _In_ NtfsFileRecord* FileRecord,
-    _Inout_ PAttribute TargetAttribute,
-    _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _In_ PULONG Length,
-    _In_ ULONGLONG Offset);
 
 /* Format functions */
 // NTSTATUS

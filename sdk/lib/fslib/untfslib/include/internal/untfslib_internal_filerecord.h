@@ -67,18 +67,12 @@ public:
 
     // ./write.cpp
     NTSTATUS
-    WriteFileData(
-        _In_ AttributeType AttrType,
-        _In_opt_z_ PWSTR StreamName,
-        _In_reads_bytes_(*Length) PUCHAR Buffer,
-        _Inout_ PULONG Length,
-        _Inout_ PLARGE_INTEGER Offset);
-    NTSTATUS
-    UpdateResidentData(
-        _Inout_ PAttribute TargetAttribute,
-        _In_reads_bytes_(*Length) PUCHAR Buffer,
-        _In_ PULONG Length,
-        _In_ ULONGLONG Offset = 0);
+    WriteAttributeData(
+    _In_ AttributeType AttrType,
+    _In_opt_z_ PWSTR StreamName,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
+    _Inout_ PULONG Length,
+    _Inout_ PLARGE_INTEGER Offset);
 
 private:
     class Directory;
@@ -86,6 +80,12 @@ private:
     PVolume DiskVolume;
 
     // ./write.cpp
+    NTSTATUS
+    UpdateResidentData(
+        _Inout_ PAttribute TargetAttribute,
+        _In_reads_bytes_(*Length) PUCHAR Buffer,
+        _In_ PULONG Length,
+        _In_ ULONGLONG Offset = 0);
     NTSTATUS
     UpdateNonResidentData(
         _In_ PAttribute TargetAttribute,

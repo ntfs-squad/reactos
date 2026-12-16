@@ -56,12 +56,12 @@ NtfsFsdWrite(
     if (FlagOn(VolumeCB->Flags, NTFS_VCB_SHUTDOWN))
         Status = STATUS_TOO_LATE;
     else
-        Status = NtfsFileRecordWriteFileData(FileRec,
-                                             RequestedType,
-                                             RequestedStream,
-                                             Buffer,
-                                             &Length,
-                                             &ByteOffset);
+        Status = NtfsFileRecordWriteAttributeData(FileRec,
+                                                  RequestedType,
+                                                  RequestedStream,
+                                                  Buffer,
+                                                  &Length,
+                                                  &ByteOffset);
 Unlock: ;
     } ExReleaseResourceAndLeaveCriticalRegion(&VolumeCB->WriteResource);
     if (!NT_SUCCESS(Status))
