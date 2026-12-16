@@ -8,17 +8,19 @@
 
 #include "untfslib_internal.h"
 
-/* This is equivalent to: HighPart == -1 && LowPart == FILE_WRITE_TO_END_OF_FILE */
-#define IsOffsetEndOfFile(Offset) Offset->QuadPart == -1
-
 NTSTATUS
 FileRecord::WriteAttributeData(
     _In_ AttributeType AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONG Length,
-    _Inout_ PLARGE_INTEGER Offset)
+    _Inout_ PULONGLONG Length,
+    _Inout_ PULONGLONG Offset)
 {
+    /* Notes:
+     * *Length end value should be *Length - BytesWritten.
+     * If *Offset == MAXULONGLONG, resolve it to the end of file before writing new data.
+     * Otherwise, leave *Offset alone.
+     */
     UNREFERENCED_PARAMETER(AttrType);
     UNREFERENCED_PARAMETER(StreamName);
     UNREFERENCED_PARAMETER(Buffer);
@@ -72,7 +74,6 @@ FileRecord::UpdateNonResidentData(
             // Skip over this entire data run
             Offset -= BytesInRun;
         }
-
         else
         {
             // Get data

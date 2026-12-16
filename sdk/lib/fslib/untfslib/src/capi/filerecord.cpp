@@ -102,8 +102,8 @@ NtfsFileRecordWriteAttributeData(
     _In_ AttributeType AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONG Length,
-    _Inout_ PLARGE_INTEGER Offset)
+    _Inout_ PULONGLONG Length,
+    _Inout_ PULONGLONG Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->WriteAttributeData(AttrType, StreamName, Buffer, Length, Offset);
 }

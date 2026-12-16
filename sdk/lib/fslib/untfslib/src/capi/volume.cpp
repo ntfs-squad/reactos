@@ -83,7 +83,7 @@ NtfsVolumeGetFileRecordFromQuery(
 NTSTATUS
 NtfsVolumeGetFreeClusters(
     _In_ PNtfsVolume DiskVolume,
-    _Out_ PLARGE_INTEGER FreeClusters)
+    _Out_ PULONGLONG FreeClusters)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetFreeClusters(FreeClusters);
 }

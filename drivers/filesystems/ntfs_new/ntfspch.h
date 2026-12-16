@@ -34,6 +34,9 @@ Irp->UserBuffer
 #else
 #define INIT_CODE() NOP_FUNCTION
 #endif
+#ifndef MAXULONGLONG
+#define MAXULONGLONG ((ULONGLONG)~((ULONGLONG)0))
+#endif
 
 #ifndef TAG_NTFS
 #define TAG_NTFS 'NTFS'

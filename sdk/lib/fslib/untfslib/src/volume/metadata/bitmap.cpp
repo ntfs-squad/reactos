@@ -16,7 +16,7 @@ const UINT8 Zeros[16] = { 4, 3, 3, 2, 3, 2, 2, 1, 3, 2, 2, 1, 2, 1, 1, 0 };
 
 NTSTATUS
 Volume::GetFreeClusters(
-    _Out_ PLARGE_INTEGER FreeClusters)
+    _Out_ PULONGLONG FreeClusters)
 {
     NTSTATUS Status;
     ULONGLONG BytesToRead;
@@ -62,9 +62,9 @@ Volume::GetFreeClusters(
         goto Done;
     }
 
-    FreeClusters->QuadPart = 0;
+    *FreeClusters = 0;
     for (ULONGLONG i = 0; i < BitmapSize; i++)
-        FreeClusters->QuadPart += GetZerosFromByte(BitmapBuffer[i]);
+        *FreeClusters += GetZerosFromByte(BitmapBuffer[i]);
 
 Done:
     delete[] BitmapBuffer;

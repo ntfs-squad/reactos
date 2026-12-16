@@ -61,7 +61,7 @@ public:
      */
     NTSTATUS
     GetFreeClusters(
-        _Out_ PLARGE_INTEGER FreeClusters);
+        _Out_ PULONGLONG FreeClusters);
 
     /**
      * Converts a UNICODE_STRING to uppercase using the code page stored on the volume.

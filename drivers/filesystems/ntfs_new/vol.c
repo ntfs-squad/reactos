@@ -80,14 +80,13 @@ NtfsGetSizeInfo(
     if (*Length < sizeof(FILE_FS_SIZE_INFORMATION))
         return STATUS_BUFFER_OVERFLOW;
 
+    ULONGLONG FreeClusters;
     PNtfsVolume DiskVolume = VolumeCB->DiskVolume;
-    if (!DiskVolume)
-        return STATUS_INSUFFICIENT_RESOURCES;
-
-    Status = NtfsVolumeGetFreeClusters(DiskVolume, &Buffer->AvailableAllocationUnits);
+    Status = NtfsVolumeGetFreeClusters(DiskVolume, &FreeClusters);
     if (!NT_SUCCESS(Status))
         return Status;
 
+    Buffer->AvailableAllocationUnits.QuadPart = FreeClusters;
     Buffer->TotalAllocationUnits.QuadPart = NtfsVolumeGetClustersInVolume(DiskVolume);
     Buffer->SectorsPerAllocationUnit = NtfsVolumeGetSectorsPerCluster(DiskVolume);
     Buffer->BytesPerSector = NtfsVolumeGetBytesPerSector(DiskVolume);

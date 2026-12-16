@@ -274,8 +274,8 @@ NtfsFileRecordWriteAttributeData(
     _In_ AttributeType AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONG Length,
-    _Inout_ PLARGE_INTEGER Offset);
+    _Inout_ PULONGLONG Length,
+    _Inout_ PULONGLONG Offset);
 
 /* Format functions */
 // NTSTATUS
@@ -318,7 +318,7 @@ NtfsVolumeGetSize(
 NTSTATUS
 NtfsVolumeGetFreeClusters(
     _In_ PNtfsVolume DiskVolume,
-    _Out_ PLARGE_INTEGER FreeClusters);
+    _Out_ PULONGLONG FreeClusters);
 
 NTSTATUS
 NtfsVolumeGetLfsClientVersion(

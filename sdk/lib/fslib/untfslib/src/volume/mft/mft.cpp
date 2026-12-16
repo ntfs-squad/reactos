@@ -151,7 +151,6 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     _Inout_ PFileRecord File)
 {
     NTSTATUS Status;
-    LARGE_INTEGER FileRecordOffset;
 
     // TODO: Add logging here
     // TODO: Update file timestamps
@@ -164,15 +163,14 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
         return Status;
     }
 
-    ULONG FRSize = FileRecordSize;
-    FileRecordOffset.QuadPart = (File->Header->MFTRecordNumber * FileRecordSize);
-
+    ULONGLONG MFTWriteSize = FileRecordSize;
+    ULONGLONG MFTOffset = (((ULONGLONG)File->Header->MFTRecordNumber) * FileRecordSize);
     // Write file record to $MFT.
     Status = MFTFile->WriteAttributeData(TypeData,
                                          NULL,
                                          File->Data,
-                                         &FRSize,
-                                         &FileRecordOffset);
+                                         &MFTWriteSize,
+                                         &MFTOffset);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to write to disk! (Status: 0x%X)\n", Status);
@@ -180,15 +178,17 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
         File->Fixup(Apply);
         return Status;
     }
+    // TODO: Do something with MFTWriteSize.
 
     if (IsFileRecordInMFTMirr(File->Header->MFTRecordNumber))
     {
         // Write file record to $MFTMirr.
+        ULONGLONG MFTMirrWriteSize = FileRecordSize;
         Status = MFTMirrFile->WriteAttributeData(TypeData,
                                                  NULL,
                                                  File->Data,
-                                                 &FRSize,
-                                                 &FileRecordOffset);
+                                                 &MFTMirrWriteSize,
+                                                 &MFTOffset);
         if (!NT_SUCCESS(Status))
         {
             DPRINT1("Unable to write to MFT Mirror! (Status: 0x%X)\n", Status);
@@ -196,6 +196,7 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
             File->Fixup(Apply);
             return Status;
         }
+        // TODO: Do something with MFTMirrWriteSize.
     }
 
     // Undo the fixup array to fix the file record in memory.
