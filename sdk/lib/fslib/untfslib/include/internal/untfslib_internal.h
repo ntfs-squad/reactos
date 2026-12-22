@@ -68,6 +68,9 @@
 Attribute1->IsNonResident ? Attribute1->NonResident.DataSize : Attribute1->Resident.DataLength
 
 #define NUMBER_OF_UPCASE_ENTRIES 0x10000
+#ifndef MAXULONGLONG
+#define MAXULONGLONG ((ULONGLONG)~((ULONGLONG)0))
+#endif
 
 #ifdef __cplusplus
 extern "C" {

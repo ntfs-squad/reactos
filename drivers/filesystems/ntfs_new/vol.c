@@ -215,11 +215,8 @@ NtfsSetVolumeLabel(
         return Status;
     if (!NewLabel
         || Length < LabelOffset
-        || NewLabel->VolumeLabelLength > Length - LabelOffset
-        || NewLabel->VolumeLabelLength % sizeof(WCHAR))
+        || NewLabel->VolumeLabelLength > Length - LabelOffset)
         return STATUS_INFO_LENGTH_MISMATCH;
-    if (NewLabel->VolumeLabelLength > sizeof(DeviceObject->Vpb->VolumeLabel))
-        return STATUS_NAME_TOO_LONG;
 
     ExEnterCriticalRegionAndAcquireResourceExclusive(&VolumeCB->WriteResource); {
     Status = VerifyVolumeContextBlock(VolumeCB);

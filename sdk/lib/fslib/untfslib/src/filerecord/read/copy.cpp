@@ -30,105 +30,55 @@ FileRecord::CopyData(
     _Inout_ PULONGLONG Length,
     _In_    ULONGLONG Offset)
 {
-    NTSTATUS Status;
-    ULONG BytesToRead, BytesRead, BytesInRun;
-    PDataRun Head, CurrentDR;
-
     ASSERT(Buffer);
     ASSERT(Attr);
 
     if (*Length == 0)
         return STATUS_SUCCESS;
 
-    if (!(Attr->IsNonResident)) // Attribute is resident.
+    const ULONGLONG DataLength =  Attr->IsNonResident ? Attr->NonResident.DataSize : Attr->Resident.DataLength;
+    if (Offset >= DataLength)
+        return STATUS_END_OF_FILE;
+
+    if (!(Attr->IsNonResident))
     {
-        if (Offset >= Attr->Resident.DataLength)
-            return STATUS_END_OF_FILE;
-
-        // Determine number of bytes we need to copy.
-        BytesToRead = min((Attr->Resident.DataLength - Offset), (*Length));
-
-        // Copy attribute data into buffer.
+        const ULONG Chunk = min(*Length, DataLength - Offset);
         RtlCopyMemory(Buffer,
                       GetResidentDataPointer(Attr) + Offset,
-                      BytesToRead);
-
-        BytesRead = BytesToRead;
+                      Chunk);
+        *Length -= Chunk;
+        return STATUS_SUCCESS;
     }
 
-    else // Attribute is nonresident.
+    PDataRun Head;
+    NTSTATUS Status = FindNonResidentData(Attr, &Head);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    ULONGLONG BytesToRead = min(*Length, DataLength - Offset);
+    ULONGLONG RunOffset = Offset;
+    for (PDataRun Run = Head; Run && BytesToRead != 0; Run = Run->NextRun)
     {
-        if (Offset >= Attr->NonResident.DataSize)
+        const ULONGLONG BytesInRun = GetRunSize(Run);
+        if (RunOffset >= BytesInRun)
         {
-            // Don't read past the file data.
-            DPRINT1("Offset >= DataSize! (%I64u >= %I64u, attribute type 0x%lx, first VCN %I64u)\n",
-                    Offset, Attr->NonResident.DataSize, (ULONG)Attr->AttributeType,
-                    Attr->NonResident.FirstVCN);
-            return STATUS_END_OF_FILE;
+            RunOffset -= BytesInRun;
+            continue;
         }
 
-        // Determine number of bytes we need to copy.
-        BytesToRead = min((Attr->NonResident.DataSize - Offset), (*Length));
+        const ULONGLONG ChunkSize = min(BytesToRead, BytesInRun - RunOffset);
+        Status = DiskVolume->ReadVolume(GetOffset(Run->LCN) + RunOffset, ChunkSize, Buffer);
+        if (!NT_SUCCESS(Status))
+            break;
 
-        // Set up data runs
-        Head = FindNonResidentData(Attr);
-        CurrentDR = Head;
-        BytesRead = 0;
-
-        while(CurrentDR)
-        {
-            // Get data run length
-            BytesInRun = GetRunSize(CurrentDR);
-
-            if (Offset >= BytesInRun)
-            {
-                Offset -= BytesInRun;
-            }
-
-            else
-            {
-                // We need to copy data from this run before moving to the next one.
-
-                // Get data into the correct position in the caller's buffer
-                ULONG chunk = min(BytesToRead - BytesRead, (BytesInRun - (ULONG)Offset));
-                Status = DiskVolume->ReadVolume(GetOffset(CurrentDR->LCN) + Offset,
-                                                chunk,
-                                                Buffer + BytesRead);
-                if (!NT_SUCCESS(Status))
-                {
-                    DPRINT1("Failed to read attribute contents!\n");
-                    return Status;
-                }
-
-                // Adjust bytes read
-                BytesRead += chunk;
-
-                // Are we done reading?
-                if (BytesRead == BytesToRead)
-                    break;
-
-                // Clear offset
-                if (Offset)
-                    Offset = 0;
-            }
-
-            // Set up next data run
-            CurrentDR = CurrentDR->NextRun;
-        }
-
-        // Free data run
-        FreeDataRun(Head);
-
-        // Check to make sure we read what was requested
-        if (BytesRead != BytesToRead)
-        {
-            DPRINT1("Failed to copy file data!\n");
-            return STATUS_NOT_FOUND;
-        }
+        Buffer += ChunkSize;
+        *Length -= ChunkSize;
+        BytesToRead -= ChunkSize;
+        RunOffset = 0;
     }
+    if (NT_SUCCESS(Status) && BytesToRead != 0)
+        Status = STATUS_FILE_CORRUPT_ERROR;
 
-    // Adjust length for caller
-    *Length -= BytesRead;
-
-    return STATUS_SUCCESS;
+    FreeDataRun(Head);
+    return Status;
 }

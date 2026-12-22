@@ -241,9 +241,6 @@ AccessVolume(_In_    PNtfsDevice Device,
 
     ULONGLONG AlignedOffset = Offset - (Offset % BytesPerSector);
     ULONGLONG AlignedLength = ROUND_UP((ULONGLONG)(Offset % BytesPerSector) + Length, (ULONGLONG)BytesPerSector);
-    if (AlignedLength > MAXULONG)
-        return STATUS_INVALID_PARAMETER;
-
     // Optimization: if the buffer is already aligned, we can call AccessVolumeAligned directly.
     if (AlignedOffset == Offset
         && AlignedLength == Length

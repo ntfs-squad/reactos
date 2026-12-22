@@ -238,18 +238,18 @@ NtfsFileRecordGetResidentAttributeData(
     _In_opt_z_ PWSTR Name,
     _Outptr_ PUCHAR* Data);
 
-_Ret_maybenull_
-PDataRun
+NTSTATUS
 NtfsFileRecordFindNonResidentDataFromAttribute(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ PAttribute DataAttr);
+    _In_ PAttribute DataAttr,
+    _Outptr_result_maybenull_ PDataRun* DataRuns);
 
-_Ret_maybenull_
-PDataRun
+NTSTATUS
 NtfsFileRecordFindNonResidentData(
     _In_ NtfsFileRecord* FileRecord,
     _In_ AttributeType Type,
-    _In_opt_z_ PWSTR Name);
+    _In_opt_z_ PWSTR Name,
+    _Outptr_result_maybenull_ PDataRun* DataRuns);
 
 NTSTATUS
 NtfsFileRecordCopyData(
@@ -335,6 +335,11 @@ NtfsVolumeGetFileRecord(
     _In_ PNtfsVolume DiskVolume,
     _In_ ULONGLONG FileRecordNumber,
     _Outptr_ PNtfsFileRecord* File);
+
+NTSTATUS
+NtfsVolumeWriteFileRecord(
+    _In_ PNtfsVolume DiskVolume,
+    _Inout_ PNtfsFileRecord File);
 
 NTSTATUS
 NtfsVolumeGetFileRecordFromQuery(

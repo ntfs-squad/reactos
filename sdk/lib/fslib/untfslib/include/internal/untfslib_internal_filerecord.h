@@ -40,15 +40,15 @@ public:
         _In_ AttributeType Type,
         _In_opt_z_ PWSTR Name,
         _Outptr_ PUCHAR *Data);
-    _Ret_maybenull_
-    PDataRun
+    NTSTATUS
     FindNonResidentData(
-        _In_ PAttribute DataAttr);
-    _Ret_maybenull_
-    PDataRun
+        _In_ PAttribute DataAttr,
+        _Outptr_result_maybenull_ PDataRun* DataRuns);
+    NTSTATUS
     FindNonResidentData(
         _In_ AttributeType Type,
-        _In_opt_z_ PWSTR Name);
+        _In_opt_z_ PWSTR Name,
+        _Outptr_result_maybenull_ PDataRun* DataRuns);
 
     // ./copy.cpp
     NTSTATUS
@@ -74,6 +74,18 @@ public:
     _Inout_ PULONGLONG Length,
     _Inout_ PULONGLONG Offset);
 
+    NTSTATUS
+    WriteAttributeData(
+        _Inout_ PAttribute TargetAttribute,
+        _In_reads_bytes_(*Length) PUCHAR Buffer,
+        _Inout_ PULONGLONG Length,
+        _Inout_ PULONGLONG Offset);
+
+    NTSTATUS
+    SetAttributeDataSize(
+        _Inout_ PAttribute TargetAttribute,
+        _In_ ULONGLONG NewDataSize);
+
 private:
     class Directory;
     Directory* DirectoryIndex = nullptr;
@@ -84,13 +96,13 @@ private:
     UpdateResidentData(
         _Inout_ PAttribute TargetAttribute,
         _In_reads_bytes_(*Length) PUCHAR Buffer,
-        _In_ PULONG Length,
+        _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
     NTSTATUS
     UpdateNonResidentData(
         _In_ PAttribute TargetAttribute,
         _In_reads_bytes_(*Length) PUCHAR Buffer,
-        _Inout_ PULONG Length,
+        _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
 };
 

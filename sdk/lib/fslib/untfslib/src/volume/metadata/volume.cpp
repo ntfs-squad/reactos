@@ -53,14 +53,44 @@ Volume::SetVolumeLabel(
     _In_reads_bytes_(Length) PWSTR VolumeLabel,
     _In_ ULONG Length)
 {
-    UNREFERENCED_PARAMETER(VolumeLabel);
-    UNREFERENCED_PARAMETER(Length);
-
     if (this->Configuration.IsReadOnly)
         return STATUS_MEDIA_WRITE_PROTECTED;
+    if (Length && !VolumeLabel)
+        return STATUS_INVALID_PARAMETER;
+    if (Length % sizeof(WCHAR))
+        return STATUS_INFO_LENGTH_MISMATCH;
+    if (Length > 32 * sizeof(WCHAR))
+        return STATUS_NAME_TOO_LONG;
 
-    // This isn't implemented yet anyways.
-    return STATUS_NOT_IMPLEMENTED;
+    NTSTATUS Status;
+    PFileRecord VolumeFile;
+    PAttribute VolumeNameAttr;
+    Status = GetAttributeFromFileRecordNumber(TypeVolumeName,
+                                              NULL,
+                                              _Volume,
+                                              &VolumeFile,
+                                              &VolumeNameAttr);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    ULONGLONG BytesToWrite = Length;
+    ULONGLONG Offset = 0;
+    Status = VolumeFile->SetAttributeDataSize(VolumeNameAttr, Length);
+    if (!NT_SUCCESS(Status))
+        goto Done;
+
+    Status = VolumeFile->WriteAttributeData(VolumeNameAttr, (PUCHAR)VolumeLabel, &BytesToWrite, &Offset);
+    if (!NT_SUCCESS(Status))
+        goto Done;
+
+    if (BytesToWrite == 0)
+        Status = WriteFileRecord(VolumeFile);
+    else
+        Status = STATUS_DEVICE_DATA_ERROR;
+
+Done:
+    delete VolumeFile;
+    return Status;
 }
 
 NTSTATUS

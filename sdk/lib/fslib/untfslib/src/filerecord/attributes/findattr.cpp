@@ -183,11 +183,12 @@ FileRecord::GetResidentAttributeData(_In_     AttributeType Type,
 }
 
 
-_Ret_maybenull_
-PDataRun
-FileRecord::FindNonResidentData(_In_ PAttribute DataAttr)
+NTSTATUS
+FileRecord::FindNonResidentData(
+    _In_ PAttribute DataAttr,
+    _Outptr_result_maybenull_ PDataRun* DataRuns)
 {
-
+    // TODO: ADD VALIDATION
     /* Algorithm:
      * 1. Read Data run. (Stored in $DATA attribute)
      * 2. Parse it.
@@ -213,7 +214,7 @@ FileRecord::FindNonResidentData(_In_ PAttribute DataAttr)
     ULONGLONG ReadSize = 0;
 
     if (!DataAttr || !DataAttr->IsNonResident)
-        return NULL;
+        return STATUS_INVALID_PARAMETER;
 
     // Get pointer to data run.
     DataRunPtr = (PUCHAR)DataAttr + DataAttr->NonResident.DataRunsOffset;
@@ -286,17 +287,19 @@ FileRecord::FindNonResidentData(_In_ PAttribute DataAttr)
     ASSERT(ReadSize == AllocatedSize);
 
     // The caller is responsible for freeing the linked list.
-    return Head;
+    *DataRuns = Head;
+    return STATUS_SUCCESS;
 }
 
-_Ret_maybenull_
-PDataRun
-FileRecord::FindNonResidentData(_In_     AttributeType Type,
-                                _In_opt_z_ PWSTR Name)
+NTSTATUS
+FileRecord::FindNonResidentData(
+    _In_ AttributeType Type,
+    _In_opt_z_ PWSTR Name,
+    _Outptr_result_maybenull_ PDataRun* DataRuns)
 {
     PAttribute Attr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
     if (!NT_SUCCESS(Status))
-        return NULL;
-    return FindNonResidentData(Attr);
+        return Status;
+    return FindNonResidentData(Attr, DataRuns);
 }

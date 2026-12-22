@@ -276,7 +276,7 @@ Volume::WriteFileRecord(
 NTSTATUS
 Volume::ReadVolume(
     _In_    ULONGLONG Offset,
-    _In_    ULONG Length,
+    _In_    ULONGLONG Length,
     _Out_writes_bytes_all_(Length) PUCHAR Buffer)
 {
     return NtfsReadVolume(&Device, Offset, Length, Buffer);
@@ -285,7 +285,7 @@ Volume::ReadVolume(
 NTSTATUS
 Volume::WriteVolume(
     _In_    ULONGLONG Offset,
-    _In_    ULONG Length,
+    _In_    ULONGLONG Length,
     _In_reads_bytes_(Length) PUCHAR Buffer)
 {
     if (Configuration.IsReadOnly)

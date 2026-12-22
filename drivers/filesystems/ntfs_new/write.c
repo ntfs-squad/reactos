@@ -53,7 +53,7 @@ NtfsFsdWrite(
     if (FileCB->DesiredAccess == FILE_APPEND_DATA || RequestedOffset.QuadPart == -1)
         Offset = MAXULONGLONG;
 
-    ExEnterCriticalRegionAndAcquireResourceShared(&VolumeCB->WriteResource); {
+    ExEnterCriticalRegionAndAcquireResourceExclusive(&VolumeCB->WriteResource); {
     Status = VerifyVolumeContextBlock(VolumeCB);
     if (!NT_SUCCESS(Status))
         goto Unlock;
@@ -66,6 +66,10 @@ NtfsFsdWrite(
                                                   Buffer,
                                                   &Length,
                                                   &Offset);
+    if (!NT_SUCCESS(Status))
+        goto Unlock;
+
+    Status = NtfsVolumeWriteFileRecord(DiskVolume, FileRec);
 Unlock: ;
     } ExReleaseResourceAndLeaveCriticalRegion(&VolumeCB->WriteResource);
     if (!NT_SUCCESS(Status))

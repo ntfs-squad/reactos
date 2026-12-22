@@ -16,107 +16,122 @@ FileRecord::WriteAttributeData(
     _Inout_ PULONGLONG Length,
     _Inout_ PULONGLONG Offset)
 {
-    /* Notes:
-     * *Length end value should be *Length - BytesWritten.
-     * If *Offset == MAXULONGLONG, resolve it to the end of file before writing new data.
-     * Otherwise, leave *Offset alone.
-     */
-    UNREFERENCED_PARAMETER(AttrType);
-    UNREFERENCED_PARAMETER(StreamName);
-    UNREFERENCED_PARAMETER(Buffer);
-    UNREFERENCED_PARAMETER(Length);
-    UNREFERENCED_PARAMETER(Offset);
-    return STATUS_NOT_IMPLEMENTED;
+    if (*Length == 0)
+        return STATUS_SUCCESS;
+
+    PAttribute TargetAttribute;
+    NTSTATUS Status = GetAttribute(AttrType, StreamName, &TargetAttribute);
+    if (!NT_SUCCESS(Status))
+        return Status;
+    return WriteAttributeData(TargetAttribute, Buffer, Length, Offset);
+}
+
+NTSTATUS
+FileRecord::WriteAttributeData(
+    _Inout_ PAttribute TargetAttribute,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
+    _Inout_ PULONGLONG Length,
+    _Inout_ PULONGLONG Offset)
+{
+    if (*Length == 0)
+        return STATUS_SUCCESS;
+
+    // MAXULONGLONG offset is reserved for appending to the end of a data stream.
+    if (*Offset == MAXULONGLONG)
+        *Offset = GetAttributeDataSize(TargetAttribute);
+
+    NTSTATUS Status;
+    if (TargetAttribute->IsNonResident)
+        Status = UpdateNonResidentData(TargetAttribute, Buffer, Length, *Offset);
+    else
+        Status = UpdateResidentData(TargetAttribute, Buffer, Length, *Offset);
+    return Status;
+}
+
+NTSTATUS
+FileRecord::UpdateResidentData(
+    _Inout_ PAttribute TargetAttribute,
+    _In_reads_bytes_(*Length) PUCHAR Buffer,
+    _Inout_ PULONGLONG Length,
+    _In_ ULONGLONG Offset)
+{
+    if (TargetAttribute->IsNonResident)
+        return STATUS_INVALID_PARAMETER;
+
+    const ULONGLONG WriteEnd = Offset + *Length;
+    if (WriteEnd < Offset)
+        return STATUS_BUFFER_TOO_SMALL;
+    if (WriteEnd > TargetAttribute->Resident.DataLength)
+    {
+        NTSTATUS Status = SetAttributeDataSize(TargetAttribute, WriteEnd);
+        if (!NT_SUCCESS(Status))
+            return Status;
+    }
+
+    RtlCopyMemory(GetResidentDataPointer(TargetAttribute) + (ULONG)Offset, Buffer, (SIZE_T)*Length);
+    *Length = 0;
+    return STATUS_SUCCESS;
 }
 
 NTSTATUS
 FileRecord::UpdateNonResidentData(
     _In_ PAttribute TargetAttribute,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONG Length,
+    _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
-    NTSTATUS Status;
-    ULONGLONG BytesInRun;
-    ULONG BytesWritten;
-    PDataRun CurrentRun, Head;
-
-    // TODO:
-    /* Algorithm (WIP)
-     *   - Update clusters marked in use (in file: $Bitmap)
-     *   - Update data runs
-     *   - Write data to disk
-     *       * Note: This action is not journaled by LFS.
-     */
-
-    // If this is a resident attribute, fail.
-    if (!(TargetAttribute->IsNonResident))
+    if (!TargetAttribute->IsNonResident)
         return STATUS_INVALID_PARAMETER;
+    if (*Length == 0)
+        return STATUS_SUCCESS;
 
-    // Do we need to allocate more space?
-    if ((Offset + *Length) > TargetAttribute->NonResident.AllocatedSize)
-    {
-        // Adjust the data runs.
-        DPRINT1("Allocating more data space is not implemented!\n");
+    if ((TargetAttribute->Flags & (ATTR_COMPRESSED | ATTR_ENCRYPTED | ATTR_SPARSE)) ||
+        TargetAttribute->NonResident.FirstVCN != 0)
         return STATUS_NOT_IMPLEMENTED;
+
+    // Overwrite initialized data without changing the stream's size or allocation.
+    const ULONGLONG AllocatedSize = TargetAttribute->NonResident.AllocatedSize;
+    const ULONGLONG DataSize = TargetAttribute->NonResident.DataSize;
+    const ULONGLONG WritableSize = min(min(AllocatedSize, DataSize), TargetAttribute->NonResident.InitalizedDataSize);
+    if (Offset > WritableSize
+        || *Length > WritableSize - Offset)
+        return STATUS_NOT_IMPLEMENTED;
+
+    PDataRun Head;
+    NTSTATUS Status = FindNonResidentData(TargetAttribute, &Head);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    const ULONG ClusterSize = BytesPerCluster(DiskVolume);
+    if (TargetAttribute->NonResident.LastVCN != AllocatedSize / ClusterSize - 1)
+    {
+        // TODO: Look into other attributes for more of the stream's entire allocation.
+        Status = STATUS_NOT_IMPLEMENTED;
+        goto Done;
     }
 
-    Head = FindNonResidentData(TargetAttribute);
-    CurrentRun = Head;
-    BytesWritten = 0;
-
-    while (CurrentRun)
+    for (PDataRun Run = Head; Run && *Length != 0; Run = Run->NextRun)
     {
-        BytesInRun = GetRunSize(CurrentRun);
-
+        const ULONGLONG BytesInRun = GetRunSize(Run);
         if (Offset >= BytesInRun)
         {
-            // Skip over this entire data run
             Offset -= BytesInRun;
-        }
-        else
-        {
-            // Get data
-            Status = DiskVolume->WriteVolume(GetOffset(CurrentRun->LCN) + Offset,
-                                             min(*Length, (BytesInRun - Offset)),
-                                             Buffer);
-            if (!NT_SUCCESS(Status))
-            {
-                DPRINT1("Failed to write data contents!\n");
-                __debugbreak();
-                return Status;
-            }
-
-            // Adjust bytes written
-            BytesWritten += min(*Length, (BytesInRun - Offset));
-
-            // Are we done writing?
-            if (BytesWritten == *Length)
-                break;
-
-            // Clear offset
-            if (Offset)
-                Offset = 0;
+            continue;
         }
 
-        // Set up next data run
-        CurrentRun = CurrentRun->NextRun;
+        const ULONGLONG BytesToWrite = min(*Length, BytesInRun - Offset);
+        Status = DiskVolume->WriteVolume(Run->LCN * ClusterSize + Offset, BytesToWrite, Buffer);
+        if (!NT_SUCCESS(Status))
+            break;
+
+        Buffer += BytesToWrite;
+        *Length -= BytesToWrite;
+        Offset = 0;
     }
+    if (NT_SUCCESS(Status) && *Length != 0)
+        Status = STATUS_FILE_CORRUPT_ERROR;
 
-    // Free data run
+Done:
     FreeDataRun(Head);
-
-    // Check to make sure we wrote what was requested
-    if (BytesWritten != *Length)
-    {
-        DPRINT1("Failed to write file data!\n");
-        __debugbreak();
-        return STATUS_NOT_FOUND;
-    }
-
-    // Adjust length for caller
-    *Length -= BytesWritten;
-
-    return STATUS_SUCCESS;
-
+    return Status;
 }

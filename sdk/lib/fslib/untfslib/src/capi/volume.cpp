@@ -67,6 +67,14 @@ NtfsVolumeGetFileRecord(
 }
 
 NTSTATUS
+NtfsVolumeWriteFileRecord(
+    _In_ PNtfsVolume DiskVolume,
+    _Inout_ PNtfsFileRecord File)
+{
+    return reinterpret_cast<PVolume>(DiskVolume)->WriteFileRecord(reinterpret_cast<PFileRecord>(File));
+}
+
+NTSTATUS
 NtfsVolumeGetFileRecordFromQuery(
     _In_ PNtfsVolume DiskVolume,
     _In_z_ PWCHAR Query,

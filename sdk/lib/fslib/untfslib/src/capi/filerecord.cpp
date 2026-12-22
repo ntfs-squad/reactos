@@ -54,23 +54,23 @@ NtfsFileRecordGetResidentAttributeData(
     return reinterpret_cast<PFileRecord>(Fr)->GetResidentAttributeData(Type, Name, Data);
 }
 
-_Ret_maybenull_
-PDataRun
+NTSTATUS
 NtfsFileRecordFindNonResidentDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
-    _In_ PAttribute DataAttr)
+    _In_ PAttribute DataAttr,
+    _Outptr_result_maybenull_ PDataRun* DataRuns)
 {
-    return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(DataAttr);
+    return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(DataAttr, DataRuns);
 }
 
-_Ret_maybenull_
-PDataRun
+NTSTATUS
 NtfsFileRecordFindNonResidentData(
     _In_ PNtfsFileRecord Fr,
     _In_ AttributeType Type,
-    _In_opt_z_ PWSTR Name)
+    _In_opt_z_ PWSTR Name,
+    _Outptr_result_maybenull_ PDataRun* DataRuns)
 {
-    return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(Type, Name);
+    return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(Type, Name, DataRuns);
 }
 
 NTSTATUS

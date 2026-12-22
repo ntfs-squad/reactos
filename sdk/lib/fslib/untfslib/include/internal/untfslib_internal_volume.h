@@ -127,7 +127,7 @@ public:
     NTSTATUS
     ReadVolume(
         _In_ ULONGLONG Offset,
-        _In_ ULONG Length,
+        _In_ ULONGLONG Length,
         _Out_writes_bytes_all_(Length) PUCHAR Buffer);
 
     /**
@@ -149,7 +149,7 @@ public:
     NTSTATUS
     WriteVolume(
         _In_ ULONGLONG Offset,
-        _In_ ULONG Length,
+        _In_ ULONGLONG Length,
         _In_reads_bytes_(Length) PUCHAR Buffer);
     NTSTATUS
     Initialize(
