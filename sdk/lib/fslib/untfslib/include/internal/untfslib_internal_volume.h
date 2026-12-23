@@ -21,7 +21,7 @@ public:
     ULONG
     GetFileRecordSize() const;
     NTSTATUS
-    GetFileRecord(
+    ReadFileRecord(
         _In_ ULONGLONG FileRecordNumber,
         _Outptr_ PFileRecord* File);
     NTSTATUS
@@ -199,7 +199,7 @@ public:
     WriteFileRecordToMFT(
         _Inout_ PFileRecord File);
     NTSTATUS
-    GetFileRecord(
+    ReadFileRecord(
         _In_ ULONGLONG FileRecordNumber,
         _Outptr_ PFileRecord* File,
         _In_ BOOLEAN MftMirrorPass = FALSE);

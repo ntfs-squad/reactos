@@ -9,7 +9,7 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-Volume::MasterFileTable::GetFileRecord(
+Volume::MasterFileTable::ReadFileRecord(
     _In_ ULONGLONG FileRecordNumber,
     _Outptr_ PFileRecord* File,
     _In_ BOOLEAN MftMirrorPass)
@@ -70,7 +70,7 @@ Done:
         *File = nullptr;
         if (IsFileRecordInMFTMirr(FileRecordNumber)
             && MftMirrorPass == FALSE)
-            return GetFileRecord(FileRecordNumber, File, TRUE);
+            return ReadFileRecord(FileRecordNumber, File, TRUE);
         return Status;
     }
     return Status;
@@ -87,8 +87,8 @@ Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
 {
     NTSTATUS Status;
 
-    // Grab the file using GetFileRecord().
-    Status = GetFileRecord(FileRecordNumber, TargetFile);
+    // Grab the file using ReadFileRecord().
+    Status = ReadFileRecord(FileRecordNumber, TargetFile);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -103,7 +103,7 @@ Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
         if (!IsFileRecordInMFTMirr(FileRecordNumber))
             return Status;
 
-        Status = GetFileRecord(FileRecordNumber, TargetFile, TRUE);
+        Status = ReadFileRecord(FileRecordNumber, TargetFile, TRUE);
         if (!NT_SUCCESS(Status))
             return Status;
 
@@ -138,7 +138,7 @@ Volume::MasterFileTable::GetFileRecordFromQuery(
     if (*Query == L'\\')
         ++Query;
 
-    Status = GetFileRecord($Root, &Record);
+    Status = ReadFileRecord($Root, &Record);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -169,7 +169,7 @@ Volume::MasterFileTable::GetFileRecordFromQuery(
             return STATUS_NOT_FOUND;
 
         // Get the file record from the file record number
-        Status = GetFileRecord(FileRecordNumber, &Record);
+        Status = ReadFileRecord(FileRecordNumber, &Record);
         if (!NT_SUCCESS(Status))
             return Status;
 

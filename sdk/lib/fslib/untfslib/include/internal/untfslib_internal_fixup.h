@@ -1,13 +1,30 @@
-enum UsaAction
-{
-    VerifyAndRevert,
-    Transform
-};
-
 #ifdef __cplusplus
 class IUsaProtected
 {
 protected:
+    static NTSTATUS VerifyAndRevertUsaBlock(
+        _In_ const ULONG RecordSize,
+        _Inout_updates_bytes_(RecordSize) PMULTI_SECTOR_HEADER Record,
+        _In_reads_bytes_opt_(4) const char Signature[4])
+    {
+        return UsaWorker(RecordSize, Record, VerifyAndRevert, Signature);
+    }
+
+    static NTSTATUS TransformUsaBlock(
+        _In_ const ULONG RecordSize,
+        _Inout_updates_bytes_(RecordSize) PMULTI_SECTOR_HEADER Record,
+        _In_reads_bytes_opt_(4) const char Signature[4])
+    {
+        return UsaWorker(RecordSize, Record, Transform, Signature);
+    }
+
+private:
+    enum UsaAction
+    {
+        VerifyAndRevert,
+        Transform
+    };
+
     static NTSTATUS UsaWorker(
         _In_ const ULONG RecordSize,
         _Inout_updates_bytes_(RecordSize) PMULTI_SECTOR_HEADER Record,

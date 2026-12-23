@@ -62,8 +62,8 @@ NtfsVolumeGetFileRecord(
     _In_  ULONGLONG FileRecordNumber,
     _Outptr_ PNtfsFileRecord* File)
 {
-    return reinterpret_cast<PVolume>(DiskVolume)->GetFileRecord(FileRecordNumber,
-                                                                reinterpret_cast<PFileRecord*>(File));
+    return reinterpret_cast<PVolume>(DiskVolume)->ReadFileRecord(FileRecordNumber,
+                                                                 reinterpret_cast<PFileRecord*>(File));
 }
 
 NTSTATUS

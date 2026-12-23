@@ -98,11 +98,11 @@ static inline void PrintAttributeHeader(_In_ PATTRIBUTE_RECORD_HEADER Attr)
 
 static inline void PrintFilenameAttrHeader(_In_ PFILE_NAME Attr)
 {
-    ULONGLONG FRN = GetFRNFromFileRef(Attr->ParentDirectory);
-    USHORT SQN = GetSQNFromFileRef(Attr->ParentDirectory);
+    ULONGLONG SegmentNumber = GetSegmentNumberFromFileReference(Attr->ParentDirectory);
+    USHORT SequenceNumber = Attr->ParentDirectory.SequenceNumber;
 
-    DbgPrint("Parent Dir FRN:   %ld\n", FRN);
-    DbgPrint("Parent Dir SQN:   %ld\n", SQN);
+    DbgPrint("Parent Dir FRN:   %ld\n", SegmentNumber);
+    DbgPrint("Parent Dir SQN:   %ld\n", SequenceNumber);
     DbgPrint("Creation Time:    %I64d\n", Attr->CreationTime.QuadPart);
     DbgPrint("Last Write Time:  %I64d\n", Attr->LastWriteTime.QuadPart);
     DbgPrint("Change Time:      %I64d\n", Attr->ChangeTime.QuadPart);
@@ -193,7 +193,7 @@ static void PrintBTreeKey(_In_ PBTreeKey Key, _In_ ULONG Depth)
         FileName.Buffer = GetFileName(Key)->FileName;
         DbgPrint("|===%wZ (MFT ID: %ld, Flags: 0x%X)\n",
                  &FileName,
-                 GetFRNFromFileRef(FileRef(Key)),
+                 GetSegmentNumberFromFileReference(FileRef(Key)),
                  Key->Flags);
     }
     else

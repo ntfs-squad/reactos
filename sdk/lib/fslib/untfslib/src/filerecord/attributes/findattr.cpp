@@ -87,9 +87,9 @@ FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
     /* *** Validation *** */
     if (TestAttr->FormCode)
     {
-        const ULONG RunsOffset = TestAttr->Form.Nonresident.MappingPairsOffset;
-        if (RunsOffset < MinDataOffset
-            || RunsOffset >= TestAttr->RecordLength
+        const ULONG MappingPairsOffset = TestAttr->Form.Nonresident.MappingPairsOffset;
+        if (MappingPairsOffset < MinDataOffset
+            || MappingPairsOffset >= TestAttr->RecordLength
             || (TestAttr->Form.Nonresident.LowestVcn == 0
                 && TestAttr->Form.Nonresident.ValidDataLength > TestAttr->Form.Nonresident.FileSize))
         {
@@ -186,9 +186,9 @@ FileRecord::GetResidentAttributeData(_In_     ATTRIBUTE_TYPE_CODE Type,
 
 
 NTSTATUS
-FileRecord::FindNonResidentData(
+FileRecord::GetNonResidentExtents(
     _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
-    _Outptr_result_maybenull_ PNTFS_EXTENT* DataRuns)
+    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
 {
     // TODO: ADD VALIDATION
     /* Algorithm:
@@ -207,101 +207,98 @@ FileRecord::FindNonResidentData(
      *    Can be negative.
      */
 
-    PUCHAR DataRunPtr;
-    PNTFS_EXTENT Head, Temp;
-    UINT8 LengthSize, OffsetSize;
-    ULONGLONG PreviousLCN = 0;
-    LONGLONG TestOffset = 0;
+    PUCHAR MappingPairs;
+    PNTFS_EXTENT Head, CurrentExtent;
+    UCHAR LengthSize, OffsetSize;
+    ULONGLONG CurrentLcn = 0;
     ULONGLONG AllocatedSize = DataAttr->Form.Nonresident.AllocatedLength;
     ULONGLONG ReadSize = 0;
 
     if (!DataAttr || !DataAttr->FormCode)
         return STATUS_INVALID_PARAMETER;
 
-    // Get pointer to data run.
-    DataRunPtr = (PUCHAR)DataAttr + DataAttr->Form.Nonresident.MappingPairsOffset;
+    // Get pointer to mapping pairs.
+    MappingPairs = (PUCHAR)DataAttr + DataAttr->Form.Nonresident.MappingPairsOffset;
 
     // Populate Head.
     Head = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();
     Head->NextExtent = NULL;
 
     // Length size is LSB, Offset size is MSB.
-    LengthSize = *DataRunPtr & 0xF;
-    OffsetSize = *DataRunPtr >> 4;
+    LengthSize = *MappingPairs & 0xF;
+    OffsetSize = *MappingPairs >> 4;
 
     // Copy length and LCN into linked list head.
     RtlCopyMemory(&Head->ClusterCount,
-                  DataRunPtr + 1,
+                  MappingPairs + 1,
                   LengthSize);
 
     RtlCopyMemory(&Head->LogicalClusterNumber,
-                  DataRunPtr + 1 + LengthSize,
+                  MappingPairs + 1 + LengthSize,
                   OffsetSize);
 
     // Populate children data runs for head, if available.
-    Temp = Head;
-    PreviousLCN = Temp->LogicalClusterNumber;
+    CurrentExtent = Head;
+    CurrentLcn = CurrentExtent->LogicalClusterNumber;
     ReadSize += (Head->ClusterCount) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
-    DataRunPtr += 1 + LengthSize + OffsetSize;
+    MappingPairs += 1 + LengthSize + OffsetSize;
 
-    while (*DataRunPtr != '\0')
+    while (*MappingPairs != '\0')
     {
         // Initialize next item in linked list.
-        Temp->NextExtent = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();
-        Temp = Temp->NextExtent;
+        CurrentExtent->NextExtent = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();
+        CurrentExtent = CurrentExtent->NextExtent;
 
         // Get length and offset sizes for current data run.
-        LengthSize = *DataRunPtr & 0xF;
-        OffsetSize = *DataRunPtr >> 4;
+        LengthSize = *MappingPairs & 0xF;
+        OffsetSize = *MappingPairs >> 4;
 
         // We don't yet handle offset sizes larger than 8 bytes.
         ASSERT(OffsetSize <= sizeof(LONGLONG));
         ASSERT(OffsetSize != 0);
 
         // Copy length and LCN into child data run.
-        RtlCopyMemory(&Temp->ClusterCount,
-                      DataRunPtr + 1,
+        RtlCopyMemory(&CurrentExtent->ClusterCount,
+                      MappingPairs + 1,
                       LengthSize);
 
-        ReadSize += (Temp->ClusterCount) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
+        ReadSize += (CurrentExtent->ClusterCount) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
 
-        /* Note: Child LCN's are relative to previous offset. They can be negative.
-         * So the real LCN = Previous LCN + Current LCN.
-         */
-        TestOffset = 0;
-        RtlCopyMemory(&TestOffset,
-                      DataRunPtr + 1 + LengthSize,
+        // The signed LCN delta is relative to the current LCN.
+        LONGLONG LcnDelta = 0;
+        RtlCopyMemory(&LcnDelta,
+                      MappingPairs + 1 + LengthSize,
                       OffsetSize);
 
         // Sign extend the LCN offset if needed.
-        TestOffset = LONGLONG_SIGN_EXTEND(TestOffset, OffsetSize);
+        LcnDelta = LONGLONG_SIGN_EXTEND(LcnDelta, OffsetSize);
 
         // Assign LCN for this data run
-        Temp->LogicalClusterNumber = PreviousLCN + TestOffset;
+        CurrentExtent->LogicalClusterNumber = CurrentLcn + LcnDelta;
 
         // Move data run pointer to next item.
-        DataRunPtr += OffsetSize + LengthSize + 1;
+        MappingPairs += OffsetSize + LengthSize + 1;
 
-        // Update Previous Offset
-        PreviousLCN = Temp->LogicalClusterNumber;
+        // Advance the accumulated LCN.
+        CurrentLcn = CurrentExtent->LogicalClusterNumber;
     }
 
     ASSERT(ReadSize == AllocatedSize);
 
     // The caller is responsible for freeing the linked list.
-    *DataRuns = Head;
+    *ExtentList = Head;
     return STATUS_SUCCESS;
 }
 
 NTSTATUS
-FileRecord::FindNonResidentData(
+FileRecord::GetNonResidentExtents(
     _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Outptr_result_maybenull_ PNTFS_EXTENT* DataRuns)
+    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
 {
     PATTRIBUTE_RECORD_HEADER Attr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
     if (!NT_SUCCESS(Status))
         return Status;
-    return FindNonResidentData(Attr, DataRuns);
+    return GetNonResidentExtents(Attr, ExtentList);
 }

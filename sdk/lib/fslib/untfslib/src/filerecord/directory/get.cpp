@@ -16,12 +16,12 @@ FileRecord::Directory::FindNextFile(
     _Outptr_result_maybenull_ PFILE_NAME* ShortName)
 {
     // Hide metadata files in reserved file records 0-15 and entries in $Extend.
-#define IsEligibleForEnumeration(_FileNameFilter, _Key)                          \
-    (!(_Key)->IsLastEntry()                                                      \
-    && !((_Key)->Flags & DIR_KEY_8DOT3)                                          \
-    && ((GetFRNFromFileRef(FileRef(_Key)) > LAST_RESERVED_MFT_RECORD_NUMBER      \
-        && GetFRNFromFileRef(GetFileName(_Key)->ParentDirectory) != $Extend)     \
-        || DiskVolume->Configuration.ShowHiddenMetadataFiles)                    \
+#define IsEligibleForEnumeration(_FileNameFilter, _Key) \
+    (!(_Key)->IsLastEntry() \
+    && !((_Key)->Flags & DIR_KEY_8DOT3) \
+    && ((GetSegmentNumberFromFileReference(FileRef(_Key)) > LAST_RESERVED_MFT_RECORD_NUMBER \
+        && GetSegmentNumberFromFileReference(GetFileName(_Key)->ParentDirectory) != $Extend) \
+        || DiskVolume->Configuration.ShowHiddenMetadataFiles) \
     && DoesFileNameMatch(_FileNameFilter, _Key))
 
     if (!ShortNamesMarked)

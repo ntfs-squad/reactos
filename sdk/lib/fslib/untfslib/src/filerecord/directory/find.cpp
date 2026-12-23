@@ -50,6 +50,6 @@ FileRecord::Directory::FindFile(
     if (!FoundKey)
         return STATUS_NOT_FOUND;
 
-    *FileRecordNumber = GetFRNFromFileRef(FileRef(FoundKey));
+    *FileRecordNumber = GetSegmentNumberFromFileReference(FileRef(FoundKey));
     return STATUS_SUCCESS;
 }

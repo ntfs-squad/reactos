@@ -13,8 +13,9 @@ public:
     NTSTATUS
     Verify();
     NTSTATUS
-    Fixup(
-        _In_ UsaAction Action);
+    VerifyAndRevertUsaBlock();
+    NTSTATUS
+    TransformUsaBlock();
 
     NTSTATUS
     FindFile(
@@ -41,11 +42,11 @@ public:
         _In_opt_z_ PWSTR Name,
         _Outptr_ PUCHAR *Data);
     NTSTATUS
-    FindNonResidentData(
+    GetNonResidentExtents(
         _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
         _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
     NTSTATUS
-    FindNonResidentData(
+    GetNonResidentExtents(
         _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
         _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
@@ -149,10 +150,6 @@ private:
     BOOLEAN ShortNamesMarked = FALSE;
 
     // ./directory.cpp
-    NTSTATUS
-    Fixup(
-        _In_ UsaAction Action,
-        _Inout_ PMULTI_SECTOR_HEADER Record);
     NTSTATUS
     CreateNode(
         _In_ PFileRecord File,

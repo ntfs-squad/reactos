@@ -51,34 +51,34 @@ FileRecord::CopyData(
     }
 
     PNTFS_EXTENT Head;
-    NTSTATUS Status = FindNonResidentData(Attr, &Head);
+    NTSTATUS Status = GetNonResidentExtents(Attr, &Head);
     if (!NT_SUCCESS(Status))
         return Status;
 
     ULONGLONG BytesToRead = min(*Length, DataLength - Offset);
-    ULONGLONG RunOffset = Offset;
-    for (PNTFS_EXTENT Run = Head; Run && BytesToRead != 0; Run = Run->NextExtent)
+    ULONGLONG ExtentOffset = Offset;
+    for (PNTFS_EXTENT Extent = Head; Extent && BytesToRead != 0; Extent = Extent->NextExtent)
     {
-        const ULONGLONG BytesInRun = GetRunSize(Run);
-        if (RunOffset >= BytesInRun)
+        const ULONGLONG ExtentSize = GetExtentSize(Extent);
+        if (ExtentOffset >= ExtentSize)
         {
-            RunOffset -= BytesInRun;
+            ExtentOffset -= ExtentSize;
             continue;
         }
 
-        const ULONGLONG ChunkSize = min(BytesToRead, BytesInRun - RunOffset);
-        Status = DiskVolume->ReadVolume(GetOffset(Run->LogicalClusterNumber) + RunOffset, ChunkSize, Buffer);
+        const ULONGLONG ChunkSize = min(BytesToRead, ExtentSize - ExtentOffset);
+        Status = DiskVolume->ReadVolume(GetOffset(Extent->LogicalClusterNumber) + ExtentOffset, ChunkSize, Buffer);
         if (!NT_SUCCESS(Status))
             break;
 
         Buffer += ChunkSize;
         *Length -= ChunkSize;
         BytesToRead -= ChunkSize;
-        RunOffset = 0;
+        ExtentOffset = 0;
     }
     if (NT_SUCCESS(Status) && BytesToRead != 0)
         Status = STATUS_FILE_CORRUPT_ERROR;
 
-    FreeDataRun(Head);
+    FreeExtentList(Head);
     return Status;
 }

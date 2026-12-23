@@ -222,11 +222,11 @@ Volume::GetLfsClientVersion(
 }
 
 NTSTATUS
-Volume::GetFileRecord(
+Volume::ReadFileRecord(
     _In_ ULONGLONG FileRecordNumber,
     _Outptr_ PFileRecord* File)
 {
-    return Mft->GetFileRecord(FileRecordNumber, File);
+    return Mft->ReadFileRecord(FileRecordNumber, File);
 }
 
 NTSTATUS

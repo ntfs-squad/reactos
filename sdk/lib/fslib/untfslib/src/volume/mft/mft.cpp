@@ -50,7 +50,7 @@ Volume::MasterFileTable::InitializeMft(
     }
 
     // Initialize $MFT
-    Status = GetFileRecord($MFT, &MFTFile);
+    Status = ReadFileRecord($MFT, &MFTFile);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Failed to get $MFT!\n");
@@ -58,7 +58,7 @@ Volume::MasterFileTable::InitializeMft(
     }
 
     // Initialize $MFTMirr
-    Status = GetFileRecord($MFTMirr, &MFTMirrFile);
+    Status = ReadFileRecord($MFTMirr, &MFTMirrFile);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Failed to get $MFTMirr!\n");
@@ -156,7 +156,7 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     // TODO: Update file timestamps
 
     // Insert the fixup array into the file record in memory.
-    Status = File->Fixup(Transform);
+    Status = File->TransformUsaBlock();
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to commit fixup! (Status: 0x%X)\n", Status);
@@ -174,8 +174,7 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to write to disk! (Status: 0x%X)\n", Status);
-        // Attempt to revert Fixup
-        File->Fixup(VerifyAndRevert);
+        File->VerifyAndRevertUsaBlock();
         return Status;
     }
     // TODO: Do something with MFTWriteSize.
@@ -192,15 +191,14 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
         if (!NT_SUCCESS(Status))
         {
             DPRINT1("Unable to write to MFT Mirror! (Status: 0x%X)\n", Status);
-            // Attempt to revert Fixup
-            File->Fixup(VerifyAndRevert);
+            File->VerifyAndRevertUsaBlock();
             return Status;
         }
         // TODO: Do something with MFTMirrWriteSize.
     }
 
     // Undo the fixup array to fix the file record in memory.
-    Status = File->Fixup(VerifyAndRevert);
+    Status = File->VerifyAndRevertUsaBlock();
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to revert fixup! (Status: 0x%X)\n", Status);

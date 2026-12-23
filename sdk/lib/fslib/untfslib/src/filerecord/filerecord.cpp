@@ -38,7 +38,7 @@ FileRecord::Initialize()
 NTSTATUS
 FileRecord::Verify()
 {
-    NTSTATUS Status = Fixup(VerifyAndRevert);
+    NTSTATUS Status = VerifyAndRevertUsaBlock();
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -66,15 +66,23 @@ FileRecord::Verify()
 }
 
 NTSTATUS
-FileRecord::Fixup(
-    _In_ UsaAction Action)
+FileRecord::VerifyAndRevertUsaBlock()
 {
     const ULONG FileRecordSize = DiskVolume->GetFileRecordSize();
     if (Header->AllocatedSize != FileRecordSize)
         return STATUS_FILE_CORRUPT_ERROR;
 
-    return UsaWorker(FileRecordSize,
-                       &Header->MultiSectorHeader, Action, "FILE");
+    return IUsaProtected::VerifyAndRevertUsaBlock(FileRecordSize, &Header->MultiSectorHeader, "FILE");
+}
+
+NTSTATUS
+FileRecord::TransformUsaBlock()
+{
+    const ULONG FileRecordSize = DiskVolume->GetFileRecordSize();
+    if (Header->AllocatedSize != FileRecordSize)
+        return STATUS_FILE_CORRUPT_ERROR;
+
+    return IUsaProtected::TransformUsaBlock(FileRecordSize, &Header->MultiSectorHeader, "FILE");
 }
 
 NTSTATUS

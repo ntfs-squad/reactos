@@ -37,7 +37,7 @@ FileRecord::Directory::CreateNode(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    Status = Fixup(VerifyAndRevert, &Buffer->MultiSectorHeader);
+    Status = VerifyAndRevertUsaBlock(RecordSize, &Buffer->MultiSectorHeader, "INDX");
     if (!NT_SUCCESS(Status))
         goto Done;
     if ((ULONGLONG)Buffer->VirtualClusterNumber != Vcn)
@@ -245,7 +245,7 @@ FileRecord::Directory::GetShortNameKey(
 
     PBTreeKey FoundKey;
     PFILE_NAME FileNameData;
-    ULONGLONG TargetFRN;
+    ULONGLONG TargetSegmentNumber;
 
     // If this is a dummy key, there is no short name
     if (Key->IsLastEntry())
@@ -260,7 +260,7 @@ FileRecord::Directory::GetShortNameKey(
     if (IsLegal8Dot3ShortName(FileNameData->FileName, FileNameData->FileNameLength))
         return NULL;
 
-    TargetFRN = GetFRNFromFileRef(FileRef(Key));
+    TargetSegmentNumber = GetSegmentNumberFromFileReference(FileRef(Key));
     FoundKey = Key->NextInTree();
 
     /* This algorithm does not go back to search from the beginning of the tree.
@@ -272,7 +272,7 @@ FileRecord::Directory::GetShortNameKey(
             (!SkipNonShortNames || (FoundKey->Flags & DIR_KEY_8DOT3)))
         {
             FileNameData = GetFileName(FoundKey);
-            if (GetFRNFromFileRef(FileRef(FoundKey)) == TargetFRN
+            if (GetSegmentNumberFromFileReference(FileRef(FoundKey)) == TargetSegmentNumber
                 && IsLegal8Dot3ShortName(FileNameData->FileName, FileNameData->FileNameLength))
             {
                 return FoundKey;
@@ -292,13 +292,4 @@ FileRecord::Directory::Directory(
     _In_ PVolume DiskVolume)
 {
     this->DiskVolume = DiskVolume;
-}
-
-NTSTATUS
-FileRecord::Directory::Fixup(
-    _In_ UsaAction Action,
-    _Inout_ PMULTI_SECTOR_HEADER Record)
-{
-    return UsaWorker(BytesPerIndexRecord(DiskVolume),
-                       Record, Action, "INDX");
 }

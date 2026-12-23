@@ -98,7 +98,7 @@ FileRecord::UpdateNonResidentData(
         return STATUS_NOT_IMPLEMENTED;
 
     PNTFS_EXTENT Head;
-    NTSTATUS Status = FindNonResidentData(TargetAttribute, &Head);
+    NTSTATUS Status = GetNonResidentExtents(TargetAttribute, &Head);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -110,17 +110,17 @@ FileRecord::UpdateNonResidentData(
         goto Done;
     }
 
-    for (PNTFS_EXTENT Run = Head; Run && *Length != 0; Run = Run->NextExtent)
+    for (PNTFS_EXTENT Extent = Head; Extent && *Length != 0; Extent = Extent->NextExtent)
     {
-        const ULONGLONG BytesInRun = GetRunSize(Run);
-        if (Offset >= BytesInRun)
+        const ULONGLONG ExtentSize = GetExtentSize(Extent);
+        if (Offset >= ExtentSize)
         {
-            Offset -= BytesInRun;
+            Offset -= ExtentSize;
             continue;
         }
 
-        const ULONGLONG BytesToWrite = min(*Length, BytesInRun - Offset);
-        Status = DiskVolume->WriteVolume(Run->LogicalClusterNumber * ClusterSize + Offset, BytesToWrite, Buffer);
+        const ULONGLONG BytesToWrite = min(*Length, ExtentSize - Offset);
+        Status = DiskVolume->WriteVolume(Extent->LogicalClusterNumber * ClusterSize + Offset, BytesToWrite, Buffer);
         if (!NT_SUCCESS(Status))
             break;
 
@@ -132,6 +132,6 @@ FileRecord::UpdateNonResidentData(
         Status = STATUS_FILE_CORRUPT_ERROR;
 
 Done:
-    FreeDataRun(Head);
+    FreeExtentList(Head);
     return Status;
 }
