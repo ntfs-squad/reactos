@@ -217,11 +217,11 @@ Volume::MasterFileTable::IsFileRecordNumberInUse(
     UCHAR BitmapSection;
 
     ULONGLONG Size = 1;
-    Status = MFTFile->CopyData($BITMAP,
-                               NULL,
-                               &BitmapSection,
-                               &Size,
-                               FileRecordNumber >> 3);
+    Status = MFTFile->ReadAttributeData($BITMAP,
+                                        NULL,
+                                        &BitmapSection,
+                                        &Size,
+                                        FileRecordNumber >> 3);
     if(!NT_SUCCESS(Status))
         return Status;
 

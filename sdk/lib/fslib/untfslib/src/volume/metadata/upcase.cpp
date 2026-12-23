@@ -41,7 +41,7 @@ Volume::LoadUpcaseTable()
     }
 
     // Copy data from $UpCase into upcase table buffer.
-    Status = UpCaseFile->CopyData(DataAttribute, reinterpret_cast<PUCHAR>(Table), &BytesToCopy);
+    Status = UpCaseFile->ReadAttributeData(DataAttribute, reinterpret_cast<PUCHAR>(Table), &BytesToCopy);
     if (BytesToCopy != 0 && NT_SUCCESS(Status))
         Status = STATUS_FILE_CORRUPT_ERROR;
 

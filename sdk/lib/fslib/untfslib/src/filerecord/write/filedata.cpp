@@ -98,7 +98,7 @@ FileRecord::UpdateNonResidentData(
         return STATUS_NOT_IMPLEMENTED;
 
     PNTFS_EXTENT Head;
-    NTSTATUS Status = GetNonResidentExtents(TargetAttribute, &Head);
+    NTSTATUS Status = GetNonresidentExtents(TargetAttribute, &Head);
     if (!NT_SUCCESS(Status))
         return Status;
 

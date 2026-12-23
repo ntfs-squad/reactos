@@ -9,7 +9,7 @@
 #include "untfslib_internal.h"
 
 NTSTATUS
-FileRecord::CopyData(
+FileRecord::ReadAttributeData(
     _In_     ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
@@ -20,11 +20,11 @@ FileRecord::CopyData(
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
     if (!NT_SUCCESS(Status))
         return Status;
-    return CopyData(Attr, Buffer, Length, Offset);
+    return ReadAttributeData(Attr, Buffer, Length, Offset);
 }
 
 NTSTATUS
-FileRecord::CopyData(
+FileRecord::ReadAttributeData(
     _In_    PATTRIBUTE_RECORD_HEADER Attr,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
@@ -51,7 +51,7 @@ FileRecord::CopyData(
     }
 
     PNTFS_EXTENT Head;
-    NTSTATUS Status = GetNonResidentExtents(Attr, &Head);
+    NTSTATUS Status = GetNonresidentExtents(Attr, &Head);
     if (!NT_SUCCESS(Status))
         return Status;
 

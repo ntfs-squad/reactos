@@ -45,36 +45,7 @@ NtfsFileRecordGetAttribute(
 }
 
 NTSTATUS
-NtfsFileRecordGetResidentAttributeData(
-    _In_     PNtfsFileRecord Fr,
-    _In_     ATTRIBUTE_TYPE_CODE Type,
-    _In_opt_z_ PWSTR Name,
-    _Outptr_ PUCHAR *Data)
-{
-    return reinterpret_cast<PFileRecord>(Fr)->GetResidentAttributeData(Type, Name, Data);
-}
-
-NTSTATUS
-NtfsFileRecordFindNonResidentDataFromAttribute(
-    _In_ PNtfsFileRecord Fr,
-    _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
-    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
-{
-    return reinterpret_cast<PFileRecord>(Fr)->GetNonResidentExtents(DataAttr, ExtentList);
-}
-
-NTSTATUS
-NtfsFileRecordFindNonResidentData(
-    _In_ PNtfsFileRecord Fr,
-    _In_ ATTRIBUTE_TYPE_CODE Type,
-    _In_opt_z_ PWSTR Name,
-    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
-{
-    return reinterpret_cast<PFileRecord>(Fr)->GetNonResidentExtents(Type, Name, ExtentList);
-}
-
-NTSTATUS
-NtfsFileRecordCopyData(
+NtfsFileRecordReadAttributeData(
     _In_ PNtfsFileRecord Fr,
     _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
@@ -82,18 +53,18 @@ NtfsFileRecordCopyData(
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
-    return reinterpret_cast<PFileRecord>(Fr)->CopyData(Type, Name, Buffer, Length, Offset);
+    return reinterpret_cast<PFileRecord>(Fr)->ReadAttributeData(Type, Name, Buffer, Length, Offset);
 }
 
 NTSTATUS
-NtfsFileRecordCopyDataFromAttribute(
+NtfsFileRecordReadAttributeDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
     _In_ PATTRIBUTE_RECORD_HEADER Attr,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
-    return reinterpret_cast<PFileRecord>(Fr)->CopyData(Attr, Buffer, Length, Offset);
+    return reinterpret_cast<PFileRecord>(Fr)->ReadAttributeData(Attr, Buffer, Length, Offset);
 }
 
 NTSTATUS

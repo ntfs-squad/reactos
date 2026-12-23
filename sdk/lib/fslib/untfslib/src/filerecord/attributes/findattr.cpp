@@ -186,7 +186,7 @@ FileRecord::GetResidentAttributeData(_In_     ATTRIBUTE_TYPE_CODE Type,
 
 
 NTSTATUS
-FileRecord::GetNonResidentExtents(
+FileRecord::GetNonresidentExtents(
     _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
     _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
 {
@@ -291,7 +291,7 @@ FileRecord::GetNonResidentExtents(
 }
 
 NTSTATUS
-FileRecord::GetNonResidentExtents(
+FileRecord::GetNonresidentExtents(
     _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
@@ -300,5 +300,5 @@ FileRecord::GetNonResidentExtents(
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
     if (!NT_SUCCESS(Status))
         return Status;
-    return GetNonResidentExtents(Attr, ExtentList);
+    return GetNonresidentExtents(Attr, ExtentList);
 }

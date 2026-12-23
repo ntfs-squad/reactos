@@ -53,7 +53,7 @@ Volume::GetFreeClusters(
 
     // Copy attribute data into this buffer.
     BytesToRead = BitmapSize;
-    Status = BitmapFile->CopyData(BitmapData, BitmapBuffer, &BytesToRead);
+    Status = BitmapFile->ReadAttributeData(BitmapData, BitmapBuffer, &BytesToRead);
     if (!NT_SUCCESS(Status))
         goto Done;
     if (BytesToRead)

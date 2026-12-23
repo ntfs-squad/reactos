@@ -41,10 +41,10 @@ static inline void PrintAttrDefTable(_In_ PFileRecord AttrDef)
         return;
     ULONGLONG AttrDefDataSize = DataAttr->Form.Nonresident.FileSize;
     Buffer = new(NtfsNonPagedPool) UCHAR[AttrDefDataSize];
-    AttrDef->CopyData(DataAttr,
-                      Buffer,
-                      &AttrDefDataSize,
-                      0);
+    AttrDef->ReadAttributeData(DataAttr,
+                               Buffer,
+                               &AttrDefDataSize,
+                               0);
     ULONG MaxIndex = DataAttr->Form.Nonresident.FileSize / sizeof(AttrDefEntry);
     TableEntry = (PAttrDefEntry)Buffer;
 

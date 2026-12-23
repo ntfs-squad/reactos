@@ -44,10 +44,10 @@ Volume::GetAttributeTypeFromName(
         goto Done;
     }
 
-    AttrDefFile->CopyData(DataAttr,
-                          Buffer,
-                          &AttrDefDataSize,
-                          0);
+    AttrDefFile->ReadAttributeData(DataAttr,
+                                   Buffer,
+                                   &AttrDefDataSize,
+                                   0);
     AttrDefDataSize = DataAttr->Form.Nonresident.FileSize - AttrDefDataSize;
     MaxIndex = AttrDefDataSize / sizeof(AttrDefEntry);
     TableEntry = (PAttrDefEntry)Buffer;

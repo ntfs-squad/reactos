@@ -196,26 +196,24 @@ ULONGLONG NtfsInfoGetFileSize(PNtfsVolume Volume, ULONG Frn)
 {
     NTSTATUS Status;
     PNtfsFileRecord FileRecord;
-    PFILE_NAME FileNameAttrib;
-    ULONGLONG FileSize;
+    LONGLONG AllocatedSize;
+    ULONGLONG BytesToRead = sizeof(AllocatedSize);
 
     Status = NtfsVolumeGetFileRecord(Volume, Frn, &FileRecord);
     if (!NT_SUCCESS(Status))
         return 0;
 
-    Status = NtfsFileRecordGetResidentAttributeData(FileRecord,
-                                                    $FILE_NAME,
-                                                    NULL,
-                                                    (PUCHAR*)(&FileNameAttrib));
-    if (!NT_SUCCESS(Status))
-    {
-        NtfsFileRecordDestroy(FileRecord);
-        return 0;
-    }
-
-    FileSize = FileNameAttrib->AllocatedSize;
+    Status = NtfsFileRecordReadAttributeData(FileRecord,
+                                             $FILE_NAME,
+                                             NULL,
+                                             (PUCHAR)&AllocatedSize,
+                                             &BytesToRead,
+                                             FIELD_OFFSET(FILE_NAME, AllocatedSize));
     NtfsFileRecordDestroy(FileRecord);
-    return FileSize;
+    if (!NT_SUCCESS(Status) || BytesToRead != 0)
+        return 0;
+
+    return AllocatedSize;
 }
 
 void GetNtfsConfiguration(PNtfsConfiguration NtfsConfig)

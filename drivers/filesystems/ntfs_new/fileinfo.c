@@ -27,19 +27,24 @@ GetFileBasicInformation(
         return STATUS_BUFFER_TOO_SMALL;
 
     NTSTATUS Status;
-    PSTANDARD_INFORMATION StdInfo;
-    Status = NtfsFileRecordGetResidentAttributeData(FileCB->FileRec,
-                                                    $STANDARD_INFORMATION,
-                                                    NULL,
-                                                    (PUCHAR*)&StdInfo);
+    STANDARD_INFORMATION StdInfo;
+    ULONGLONG BytesToRead = FIELD_OFFSET(STANDARD_INFORMATION, OwnerId);
+    Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
+                                             $STANDARD_INFORMATION,
+                                             NULL,
+                                             (PUCHAR)&StdInfo,
+                                             &BytesToRead,
+                                             0);
     if (!NT_SUCCESS(Status))
         return Status;
+    if (BytesToRead != 0)
+        return STATUS_FILE_CORRUPT_ERROR;
 
-    Buffer->CreationTime = StdInfo->CreationTime;
-    Buffer->LastAccessTime = StdInfo->LastAccessTime;
-    Buffer->LastWriteTime = StdInfo->LastWriteTime;
-    Buffer->ChangeTime = StdInfo->ChangeTime;
-    Buffer->FileAttributes = StdInfo->FileAttributes;
+    Buffer->CreationTime = StdInfo.CreationTime;
+    Buffer->LastAccessTime = StdInfo.LastAccessTime;
+    Buffer->LastWriteTime = StdInfo.LastWriteTime;
+    Buffer->ChangeTime = StdInfo.ChangeTime;
+    Buffer->FileAttributes = StdInfo.FileAttributes;
     *Length -= sizeof(FILE_BASIC_INFORMATION);
     return Status;
 }
@@ -209,21 +214,26 @@ GetFileNetworkOpenInformation(
         return STATUS_BUFFER_TOO_SMALL;
 
     NTSTATUS Status;
-    PSTANDARD_INFORMATION StdInfo;
-    Status = NtfsFileRecordGetResidentAttributeData(FileCB->FileRec,
-                                                    $STANDARD_INFORMATION,
-                                                    NULL,
-                                                    (PUCHAR*)&StdInfo);
+    STANDARD_INFORMATION StdInfo;
+    ULONGLONG BytesToRead = FIELD_OFFSET(STANDARD_INFORMATION, OwnerId);
+    Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
+                                             $STANDARD_INFORMATION,
+                                             NULL,
+                                             (PUCHAR)&StdInfo,
+                                             &BytesToRead,
+                                             0);
     if (!NT_SUCCESS(Status))
         return Status;
+    if (BytesToRead != 0)
+        return STATUS_FILE_CORRUPT_ERROR;
 
     Buffer->AllocationSize = FileCB->FileContext.FCBHeader.AllocationSize;
     Buffer->EndOfFile = FileCB->FileContext.FCBHeader.FileSize;
-    Buffer->CreationTime = StdInfo->CreationTime;
-    Buffer->LastAccessTime = StdInfo->LastAccessTime;
-    Buffer->LastWriteTime = StdInfo->LastWriteTime;
-    Buffer->ChangeTime = StdInfo->ChangeTime;
-    Buffer->FileAttributes = StdInfo->FileAttributes;
+    Buffer->CreationTime = StdInfo.CreationTime;
+    Buffer->LastAccessTime = StdInfo.LastAccessTime;
+    Buffer->LastWriteTime = StdInfo.LastWriteTime;
+    Buffer->ChangeTime = StdInfo.ChangeTime;
+    Buffer->FileAttributes = StdInfo.FileAttributes;
     *Length -= (sizeof(FILE_NETWORK_OPEN_INFORMATION));
     return Status;
 }

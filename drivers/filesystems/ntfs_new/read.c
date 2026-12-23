@@ -144,28 +144,36 @@ NtfsFsdRead(
     }
 
     // Ensure the file has a valid resident StandardInformation attribute
-    PSTANDARD_INFORMATION StdInfo;
-    Status = NtfsFileRecordGetResidentAttributeData(FileCB->FileRec,
-                                                    $STANDARD_INFORMATION,
-                                                    NULL,
-                                                    (PUCHAR*)&StdInfo);
+    ULONG FileAttributes;
+    ULONGLONG BytesToRead = sizeof(FileAttributes);
+    Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
+                                             $STANDARD_INFORMATION,
+                                             NULL,
+                                             (PUCHAR)&FileAttributes,
+                                             &BytesToRead,
+                                             FIELD_OFFSET(STANDARD_INFORMATION, FileAttributes));
     if (!NT_SUCCESS(Status))
         goto Done;
+    if (BytesToRead != 0)
+    {
+        Status = STATUS_FILE_CORRUPT_ERROR;
+        goto Done;
+    }
 
-    ASSERT(!(StdInfo->FileAttributes & FILE_ATTRIBUTE_COMPRESSED));
-    ASSERT(!(StdInfo->FileAttributes & FILE_ATTRIBUTE_ENCRYPTED));
+    ASSERT(!(FileAttributes & FILE_ATTRIBUTE_COMPRESSED));
+    ASSERT(!(FileAttributes & FILE_ATTRIBUTE_ENCRYPTED));
 
     // TODO: Investigate minor function before reading
     if (IrpSp->MinorFunction == IRP_MN_COMPLETE)
         __debugbreak();
 
     // Copy data from $DATA into file buffer.
-    Status = NtfsFileRecordCopyData(FileCB->FileRec,
-                                    FileCB->RequestedType,
-                                    FileCB->RequestedStream,
-                                    (PUCHAR)(GetBuffer(Irp)),
-                                    &RequestedLength,
-                                    ReadOffset.QuadPart);
+    Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
+                                             FileCB->RequestedType,
+                                             FileCB->RequestedStream,
+                                             (PUCHAR)(GetBuffer(Irp)),
+                                             &RequestedLength,
+                                             ReadOffset.QuadPart);
     if (!NT_SUCCESS(Status))
         goto Done;
 

@@ -34,13 +34,16 @@ NtfsGetVolumeInformation(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    PSTANDARD_INFORMATION StdInfo;
-    Status = NtfsFileRecordGetResidentAttributeData(VolumeFile,
-                                                    $STANDARD_INFORMATION,
-                                                    NULL,
-                                                    (PUCHAR*)&StdInfo);
-    if (NT_SUCCESS(Status))
-        Buffer->VolumeCreationTime = StdInfo->CreationTime;
+    LARGE_INTEGER CreationTime;
+    ULONGLONG BytesToRead = sizeof(CreationTime);
+    Status = NtfsFileRecordReadAttributeData(VolumeFile,
+                                             $STANDARD_INFORMATION,
+                                             NULL,
+                                             (PUCHAR)&CreationTime,
+                                             &BytesToRead,
+                                             FIELD_OFFSET(STANDARD_INFORMATION, CreationTime));
+    if (NT_SUCCESS(Status) && BytesToRead == 0)
+        Buffer->VolumeCreationTime = CreationTime;
 
     NtfsFileRecordDestroy(VolumeFile);
 Done: ;

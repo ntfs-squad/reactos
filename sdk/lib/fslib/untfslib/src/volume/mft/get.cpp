@@ -47,11 +47,11 @@ Volume::MasterFileTable::ReadFileRecord(
         ULONGLONG BytesRemaining = FileRecordSize;
         PFileRecord ChosenMftFile = MftMirrorPass ? MFTMirrFile : MFTFile;
         if (ChosenMftFile)
-            Status = ChosenMftFile->CopyData($DATA,
-                                             NULL,
-                                             (*File)->Data,
-                                             &BytesRemaining,
-                                             FileRecordOffset(FileRecordNumber));
+            Status = ChosenMftFile->ReadAttributeData($DATA,
+                                                      NULL,
+                                                      (*File)->Data,
+                                                      &BytesRemaining,
+                                                      FileRecordOffset(FileRecordNumber));
         else
             Status = STATUS_FILE_CORRUPT_ERROR;
         if (BytesRemaining && NT_SUCCESS(Status))

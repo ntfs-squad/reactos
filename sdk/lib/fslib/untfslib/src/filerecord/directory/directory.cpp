@@ -28,10 +28,10 @@ FileRecord::Directory::CreateNode(
     PINDEX_BUFFER Buffer = reinterpret_cast<PINDEX_BUFFER>(BufferData);
     ULONGLONG BytesRemaining = RecordSize;
     // TODO: Check the directory bitmap before loading this index record.
-    Status = File->CopyData(IndexAllocation,
-                            BufferData,
-                            &BytesRemaining,
-                            GetAllocationOffsetFromVCN(Vcn));
+    Status = File->ReadAttributeData(IndexAllocation,
+                                     BufferData,
+                                     &BytesRemaining,
+                                     GetAllocationOffsetFromVCN(Vcn));
     if (BytesRemaining && NT_SUCCESS(Status))
         Status = STATUS_FILE_CORRUPT_ERROR;
     if (!NT_SUCCESS(Status))

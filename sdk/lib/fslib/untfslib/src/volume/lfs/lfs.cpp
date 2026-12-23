@@ -51,9 +51,9 @@ Volume::LogFileService::InitializeLFS()
     }
 
     // Copy the data from the log file
-    Status = LogFile->CopyData(FileDataAttr,
-                               LogFileData,
-                               &LogFileSize);
+    Status = LogFile->ReadAttributeData(FileDataAttr,
+                                        LogFileData,
+                                        &LogFileSize);
     if (!NT_SUCCESS(Status))
         goto Done;
 

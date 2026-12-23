@@ -35,9 +35,9 @@ Volume::GetVolumeLabel(
     }
 
     // Get the data from the attribute
-    Status = VolumeFile->CopyData(VolumeNameAttr,
-                                  (PUCHAR)VolumeLabel,
-                                  &BytesToRead);
+    Status = VolumeFile->ReadAttributeData(VolumeNameAttr,
+                                           (PUCHAR)VolumeLabel,
+                                           &BytesToRead);
     if (!NT_SUCCESS(Status) || BytesToRead != 0)
         goto Done;
 

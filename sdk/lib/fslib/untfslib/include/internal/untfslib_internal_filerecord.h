@@ -36,31 +36,17 @@ public:
         _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PCWSTR Name,
         _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute);
-    NTSTATUS
-    GetResidentAttributeData(
-        _In_ ATTRIBUTE_TYPE_CODE Type,
-        _In_opt_z_ PWSTR Name,
-        _Outptr_ PUCHAR *Data);
-    NTSTATUS
-    GetNonResidentExtents(
-        _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
-        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
-    NTSTATUS
-    GetNonResidentExtents(
-        _In_ ATTRIBUTE_TYPE_CODE Type,
-        _In_opt_z_ PWSTR Name,
-        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
 
     // ./copy.cpp
     NTSTATUS
-    CopyData(
+    ReadAttributeData(
         _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
         _Out_writes_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
     NTSTATUS
-    CopyData(
+    ReadAttributeData(
         _In_ PATTRIBUTE_RECORD_HEADER Attr,
         _Out_writes_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
@@ -91,6 +77,21 @@ private:
     class Directory;
     Directory* DirectoryIndex = nullptr;
     PVolume DiskVolume;
+
+    NTSTATUS
+    GetResidentAttributeData(
+        _In_ ATTRIBUTE_TYPE_CODE Type,
+        _In_opt_z_ PWSTR Name,
+        _Outptr_ PUCHAR *Data);
+    NTSTATUS
+    GetNonresidentExtents(
+        _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
+        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
+    NTSTATUS
+    GetNonresidentExtents(
+        _In_ ATTRIBUTE_TYPE_CODE Type,
+        _In_opt_z_ PWSTR Name,
+        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
 
     // ./write.cpp
     NTSTATUS
