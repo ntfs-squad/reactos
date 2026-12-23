@@ -10,13 +10,13 @@
 
 NTSTATUS
 FileRecord::CopyData(
-    _In_     AttributeType Type,
+    _In_     ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_  PULONGLONG Length,
     _In_     ULONGLONG Offset)
 {
-    PAttribute Attr;
+    PATTRIBUTE_RECORD_HEADER Attr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
     if (!NT_SUCCESS(Status))
         return Status;
@@ -25,7 +25,7 @@ FileRecord::CopyData(
 
 NTSTATUS
 FileRecord::CopyData(
-    _In_    PAttribute Attr,
+    _In_    PATTRIBUTE_RECORD_HEADER Attr,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_    ULONGLONG Offset)
@@ -36,11 +36,11 @@ FileRecord::CopyData(
     if (*Length == 0)
         return STATUS_SUCCESS;
 
-    const ULONGLONG DataLength =  Attr->IsNonResident ? Attr->NonResident.DataSize : Attr->Resident.DataLength;
+    const ULONGLONG DataLength =  Attr->FormCode ? Attr->Form.Nonresident.FileSize : Attr->Form.Resident.ValueLength;
     if (Offset >= DataLength)
         return STATUS_END_OF_FILE;
 
-    if (!(Attr->IsNonResident))
+    if (!(Attr->FormCode))
     {
         const ULONG Chunk = min(*Length, DataLength - Offset);
         RtlCopyMemory(Buffer,
@@ -50,14 +50,14 @@ FileRecord::CopyData(
         return STATUS_SUCCESS;
     }
 
-    PDataRun Head;
+    PNTFS_EXTENT Head;
     NTSTATUS Status = FindNonResidentData(Attr, &Head);
     if (!NT_SUCCESS(Status))
         return Status;
 
     ULONGLONG BytesToRead = min(*Length, DataLength - Offset);
     ULONGLONG RunOffset = Offset;
-    for (PDataRun Run = Head; Run && BytesToRead != 0; Run = Run->NextRun)
+    for (PNTFS_EXTENT Run = Head; Run && BytesToRead != 0; Run = Run->NextExtent)
     {
         const ULONGLONG BytesInRun = GetRunSize(Run);
         if (RunOffset >= BytesInRun)
@@ -67,7 +67,7 @@ FileRecord::CopyData(
         }
 
         const ULONGLONG ChunkSize = min(BytesToRead, BytesInRun - RunOffset);
-        Status = DiskVolume->ReadVolume(GetOffset(Run->LCN) + RunOffset, ChunkSize, Buffer);
+        Status = DiskVolume->ReadVolume(GetOffset(Run->LogicalClusterNumber) + RunOffset, ChunkSize, Buffer);
         if (!NT_SUCCESS(Status))
             break;
 

@@ -10,7 +10,7 @@
 
 NTSTATUS
 FileRecord::WriteAttributeData(
-    _In_ AttributeType AttrType,
+    _In_ ATTRIBUTE_TYPE_CODE AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
@@ -19,7 +19,7 @@ FileRecord::WriteAttributeData(
     if (*Length == 0)
         return STATUS_SUCCESS;
 
-    PAttribute TargetAttribute;
+    PATTRIBUTE_RECORD_HEADER TargetAttribute;
     NTSTATUS Status = GetAttribute(AttrType, StreamName, &TargetAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
@@ -28,7 +28,7 @@ FileRecord::WriteAttributeData(
 
 NTSTATUS
 FileRecord::WriteAttributeData(
-    _Inout_ PAttribute TargetAttribute,
+    _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _Inout_ PULONGLONG Offset)
@@ -41,7 +41,7 @@ FileRecord::WriteAttributeData(
         *Offset = GetAttributeDataSize(TargetAttribute);
 
     NTSTATUS Status;
-    if (TargetAttribute->IsNonResident)
+    if (TargetAttribute->FormCode)
         Status = UpdateNonResidentData(TargetAttribute, Buffer, Length, *Offset);
     else
         Status = UpdateResidentData(TargetAttribute, Buffer, Length, *Offset);
@@ -50,18 +50,18 @@ FileRecord::WriteAttributeData(
 
 NTSTATUS
 FileRecord::UpdateResidentData(
-    _Inout_ PAttribute TargetAttribute,
+    _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
-    if (TargetAttribute->IsNonResident)
+    if (TargetAttribute->FormCode)
         return STATUS_INVALID_PARAMETER;
 
     const ULONGLONG WriteEnd = Offset + *Length;
     if (WriteEnd < Offset)
         return STATUS_BUFFER_TOO_SMALL;
-    if (WriteEnd > TargetAttribute->Resident.DataLength)
+    if (WriteEnd > TargetAttribute->Form.Resident.ValueLength)
     {
         NTSTATUS Status = SetAttributeDataSize(TargetAttribute, WriteEnd);
         if (!NT_SUCCESS(Status))
@@ -75,42 +75,42 @@ FileRecord::UpdateResidentData(
 
 NTSTATUS
 FileRecord::UpdateNonResidentData(
-    _In_ PAttribute TargetAttribute,
+    _In_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
 {
-    if (!TargetAttribute->IsNonResident)
+    if (!TargetAttribute->FormCode)
         return STATUS_INVALID_PARAMETER;
     if (*Length == 0)
         return STATUS_SUCCESS;
 
-    if ((TargetAttribute->Flags & (ATTR_COMPRESSED | ATTR_ENCRYPTED | ATTR_SPARSE)) ||
-        TargetAttribute->NonResident.FirstVCN != 0)
+    if ((TargetAttribute->Flags & (ATTRIBUTE_FLAG_COMPRESSION_MASK | ATTRIBUTE_FLAG_ENCRYPTED | ATTRIBUTE_FLAG_SPARSE)) ||
+        TargetAttribute->Form.Nonresident.LowestVcn != 0)
         return STATUS_NOT_IMPLEMENTED;
 
     // Overwrite initialized data without changing the stream's size or allocation.
-    const ULONGLONG AllocatedSize = TargetAttribute->NonResident.AllocatedSize;
-    const ULONGLONG DataSize = TargetAttribute->NonResident.DataSize;
-    const ULONGLONG WritableSize = min(min(AllocatedSize, DataSize), TargetAttribute->NonResident.InitalizedDataSize);
+    const ULONGLONG AllocatedSize = TargetAttribute->Form.Nonresident.AllocatedLength;
+    const ULONGLONG DataSize = TargetAttribute->Form.Nonresident.FileSize;
+    const ULONGLONG WritableSize = min(min(AllocatedSize, DataSize), (ULONGLONG)TargetAttribute->Form.Nonresident.ValidDataLength);
     if (Offset > WritableSize
         || *Length > WritableSize - Offset)
         return STATUS_NOT_IMPLEMENTED;
 
-    PDataRun Head;
+    PNTFS_EXTENT Head;
     NTSTATUS Status = FindNonResidentData(TargetAttribute, &Head);
     if (!NT_SUCCESS(Status))
         return Status;
 
     const ULONG ClusterSize = BytesPerCluster(DiskVolume);
-    if (TargetAttribute->NonResident.LastVCN != AllocatedSize / ClusterSize - 1)
+    if ((ULONGLONG)TargetAttribute->Form.Nonresident.HighestVcn != AllocatedSize / ClusterSize - 1)
     {
         // TODO: Look into other attributes for more of the stream's entire allocation.
         Status = STATUS_NOT_IMPLEMENTED;
         goto Done;
     }
 
-    for (PDataRun Run = Head; Run && *Length != 0; Run = Run->NextRun)
+    for (PNTFS_EXTENT Run = Head; Run && *Length != 0; Run = Run->NextExtent)
     {
         const ULONGLONG BytesInRun = GetRunSize(Run);
         if (Offset >= BytesInRun)
@@ -120,7 +120,7 @@ FileRecord::UpdateNonResidentData(
         }
 
         const ULONGLONG BytesToWrite = min(*Length, BytesInRun - Offset);
-        Status = DiskVolume->WriteVolume(Run->LCN * ClusterSize + Offset, BytesToWrite, Buffer);
+        Status = DiskVolume->WriteVolume(Run->LogicalClusterNumber * ClusterSize + Offset, BytesToWrite, Buffer);
         if (!NT_SUCCESS(Status))
             break;
 

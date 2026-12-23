@@ -28,7 +28,7 @@ public:
     GetFileRecordFromQuery(
         _In_z_ PWCHAR Query,
         _Outptr_ PFileRecord* File,
-        _Out_ AttributeType* RequestedType,
+        _Out_ PATTRIBUTE_TYPE_CODE RequestedType,
         _Outptr_result_maybenull_ PWSTR* RequestedStream);
     NTSTATUS
     GetMftInformation(
@@ -50,7 +50,7 @@ public:
     NTSTATUS
     GetAttributeTypeFromName(
         _Inout_z_ PWSTR AttributeTypeName,
-        _Out_ AttributeType* Type);
+        _Out_ PATTRIBUTE_TYPE_CODE Type);
 
     /**
      * Gets the number of free clusters in the volume. This reads from the
@@ -153,7 +153,7 @@ public:
         _In_reads_bytes_(Length) PUCHAR Buffer);
     NTSTATUS
     Initialize(
-        _In_ const BootSector* PartitionBootSector,
+        _In_ const BOOT_SECTOR* PartitionBootSector,
         _In_opt_ PNtfsConfiguration Configuration);
     NTSTATUS
     IsDirty(
@@ -169,11 +169,11 @@ private:
 
     NTSTATUS
     GetAttributeFromFileRecordNumber(
-        _In_ AttributeType Type,
+        _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
         _In_ ULONGLONG FileRecordNumber,
         _Outptr_ PFileRecord* TargetFile,
-        _Outptr_ PAttribute* TargetAttribute);
+        _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute);
     NTSTATUS
     LoadUpcaseTable();
 } *PVolume;
@@ -207,15 +207,15 @@ public:
     GetFileRecordFromQuery(
         _In_z_ PWCHAR Query,
         _Outptr_ PFileRecord* File,
-        _Out_ AttributeType* RequestedType,
+        _Out_ PATTRIBUTE_TYPE_CODE RequestedType,
         _Outptr_result_maybenull_ PWSTR* RequestedStream);
     NTSTATUS
     GetAttributeFromFileRecordNumber(
-        _In_ AttributeType Type,
+        _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
         _In_ ULONGLONG FileRecordNumber,
         _Outptr_ PFileRecord* TargetFile,
-        _Outptr_ PAttribute* TargetAttribute);
+        _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute);
 
 private:
     PVolume DiskVolume;
@@ -707,37 +707,124 @@ ASSERT_FIELD_OFFSET_AND_LENGTH(BitmapRange, NumberOfBits, 0x04, 4);
 /* Notes:
  *  - UsnJrnl entries are aligned to 8-byte boundaries.
  */
-typedef struct _UsnJrnlEntry
+typedef LONGLONG USN;
+typedef struct _USN_RECORD_V2
 {
-    UINT32 EntrySize;           // Offset 0x00, Size 4
-    UINT16 MajorVersion;        // Offset 0x04, Size 2
-    UINT16 MinorVersion;        // Offset 0x06, Size 2
-    UINT64 MFTReference;        // Offset 0x08, Size 8
-    UINT64 ParentMFTReference;  // Offset 0x10, Size 8
-    UINT64 EntryOffset;         // Offset 0x18, Size 8
-    UINT64 Timestamp;           // Offset 0x20, Size 8
-    UINT32 Reason;              // Offset 0x28, Size 4
-    UINT32 SourceInfo;          // Offset 0x2C, Size 4
-    UINT32 SecurityID;          // Offset 0x30, Size 4
-    UINT32 FileAttributes;      // Offset 0x34, Size 4
-    UINT16 FileNameSize;        // Offset 0x38, Size 2
-    UINT16 FileNameOffset;      // Offset 0x3A, Size 2
-    UCHAR  FileName;            // Offset 0x3C, Size Variable
-} UsnJrnlEntry, *PUsnJrnlEntry;
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, EntrySize,          0x00, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, MajorVersion,       0x04, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, MinorVersion,       0x06, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, MFTReference,       0x08, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, ParentMFTReference, 0x10, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, EntryOffset,        0x18, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, Timestamp,          0x20, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, Reason,             0x28, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, SourceInfo,         0x2C, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, SecurityID,         0x30, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, FileAttributes,     0x34, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, FileNameSize,       0x38, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(UsnJrnlEntry, FileNameOffset,     0x3A, 2);
-static_assert(offsetof(UsnJrnlEntry, FileName) == 0x3C);
+    ULONG RecordLength;
+    USHORT MajorVersion;
+    USHORT MinorVersion;
+    ULONGLONG FileReferenceNumber;
+    ULONGLONG ParentFileReferenceNumber;
+    USN Usn;
+    LARGE_INTEGER TimeStamp;
+    ULONG Reason;
+    ULONG SourceInfo;
+    ULONG SecurityId;
+    ULONG FileAttributes;
+    USHORT FileNameLength;
+    USHORT FileNameOffset;
+    WCHAR FileName[1];
+} USN_RECORD_V2, *PUSN_RECORD_V2;
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, RecordLength,              0x00, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, MajorVersion,              0x04, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, MinorVersion,              0x06, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, FileReferenceNumber,       0x08, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, ParentFileReferenceNumber, 0x10, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, Usn,                       0x18, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, TimeStamp,                 0x20, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, Reason,                    0x28, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, SourceInfo,                0x2C, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, SecurityId,                0x30, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, FileAttributes,            0x34, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, FileNameLength,            0x38, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, FileNameOffset,            0x3A, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V2, FileName,                  0x3C, 2);
+// Padding @ 0x3E for 2 bytes
+C_ASSERT(sizeof(USN_RECORD_V2) == 0x40);
+
+typedef unsigned char BYTE;
+typedef struct _FILE_ID_128 {
+    BYTE Identifier[16];
+} FILE_ID_128, *PFILE_ID_128;
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_ID_128, Identifier, 0x00, 16);
+C_ASSERT(sizeof(FILE_ID_128) == 0x10);
+typedef struct _USN_RECORD_V3
+{
+    ULONG RecordLength;
+    USHORT MajorVersion;
+    USHORT MinorVersion;
+    FILE_ID_128 FileReferenceNumber;
+    FILE_ID_128 ParentFileReferenceNumber;
+    USN Usn;
+    LARGE_INTEGER TimeStamp;
+    ULONG Reason;
+    ULONG SourceInfo;
+    ULONG SecurityId;
+    ULONG FileAttributes;
+    USHORT FileNameLength;
+    USHORT FileNameOffset;
+    WCHAR FileName[1];
+} USN_RECORD_V3, *PUSN_RECORD_V3;
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, RecordLength,              0x00, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, MajorVersion,              0x04, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, MinorVersion,              0x06, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, FileReferenceNumber,       0x08, 16);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, ParentFileReferenceNumber, 0x18, 16);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, Usn,                       0x28, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, TimeStamp,                 0x30, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, Reason,                    0x38, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, SourceInfo,                0x3C, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, SecurityId,                0x40, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, FileAttributes,            0x44, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, FileNameLength,            0x48, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, FileNameOffset,            0x4A, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V3, FileName,                  0x4C, 2);
+// Padding @ 0x4E for 2 bytes
+C_ASSERT(sizeof(USN_RECORD_V3) == 0x50);
+
+typedef struct _USN_RECORD_COMMON_HEADER
+{
+    ULONG RecordLength;
+    USHORT MajorVersion;
+    USHORT MinorVersion;
+} USN_RECORD_COMMON_HEADER, *PUSN_RECORD_COMMON_HEADER;
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_COMMON_HEADER, RecordLength, 0x00, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_COMMON_HEADER, MajorVersion, 0x04, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_COMMON_HEADER, MinorVersion, 0x06, 2);
+C_ASSERT(sizeof(USN_RECORD_COMMON_HEADER) == 0x08);
+typedef struct _USN_RECORD_EXTENT
+{
+    LONGLONG Offset;
+    LONGLONG Length;
+} USN_RECORD_EXTENT, *PUSN_RECORD_EXTENT;
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_EXTENT, Offset, 0x00, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_EXTENT, Length, 0x08, 8);
+C_ASSERT(sizeof(USN_RECORD_EXTENT) == 0x10);
+typedef struct _USN_RECORD_V4
+{
+    USN_RECORD_COMMON_HEADER Header;
+    FILE_ID_128 FileReferenceNumber;
+    FILE_ID_128 ParentFileReferenceNumber;
+    USN Usn;
+    ULONG Reason;
+    ULONG SourceInfo;
+    ULONG RemainingExtents;
+    USHORT NumberOfExtents;
+    USHORT ExtentSize;
+    USN_RECORD_EXTENT Extents[1];
+} USN_RECORD_V4, *PUSN_RECORD_V4;
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, Header,                    0x00, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, FileReferenceNumber,       0x08, 16);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, ParentFileReferenceNumber, 0x18, 16);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, Usn,                       0x28, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, Reason,                    0x30, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, SourceInfo,                0x34, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, RemainingExtents,          0x38, 4);
+// Padding @ 0x3C for 2 bytes
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, ExtentSize,                0x3E, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(USN_RECORD_V4, Extents,                   0x40, 16);
+C_ASSERT(sizeof(USN_RECORD_V4) == 0x50);
+
 
 typedef struct _UsnJrnlMaxData
 {

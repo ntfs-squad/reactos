@@ -5,7 +5,7 @@
 #define NTFS_DEBUG
 #ifdef NTFS_DEBUG
 
-static inline void PrintNTFSBootSector(_In_ PBootSector PartBootSector)
+static inline void PrintNTFSBootSector(_In_ PBOOT_SECTOR PartBootSector)
 {
     DbgPrint("OEM ID            %s\n", PartBootSector->OEM_ID);
     DbgPrint("Bytes per sector  %ld\n", PartBootSector->BytesPerSector);
@@ -34,19 +34,18 @@ static inline void PrintAttrDefTable(_In_ PFileRecord AttrDef)
 {
     PAttrDefEntry TableEntry;
     PUCHAR Buffer;
-    PAttribute DataAttr;
+    PATTRIBUTE_RECORD_HEADER DataAttr;
 
-    NTSTATUS Status = AttrDef->GetAttribute(TypeData, NULL, &DataAttr);
+    NTSTATUS Status = AttrDef->GetAttribute($DATA, NULL, &DataAttr);
     if (!NT_SUCCESS(Status))
         return;
-    ULONGLONG AttrDefDataSize = DataAttr->NonResident.DataSize;
-    Buffer = new(NtfsNonPagedPool) UCHAR[DataAttr->NonResident.DataSize];
+    ULONGLONG AttrDefDataSize = DataAttr->Form.Nonresident.FileSize;
+    Buffer = new(NtfsNonPagedPool) UCHAR[AttrDefDataSize];
     AttrDef->CopyData(DataAttr,
                       Buffer,
                       &AttrDefDataSize,
                       0);
-    AttrDefDataSize = DataAttr->NonResident.DataSize - AttrDefDataSize;
-    ULONG MaxIndex = AttrDefDataSize / sizeof(AttrDefEntry);
+    ULONG MaxIndex = DataAttr->Form.Nonresident.FileSize / sizeof(AttrDefEntry);
     TableEntry = (PAttrDefEntry)Buffer;
 
     DbgPrint(" Type  | Name                       | Flags | Min  | Max  \n");
@@ -65,64 +64,64 @@ static inline void PrintAttrDefTable(_In_ PFileRecord AttrDef)
     delete[] Buffer;
 }
 
-static inline void PrintFileRecordHeader(_In_ FileRecordHeader* FRH)
+static inline void PrintFileRecordHeader(_In_ PFILE_RECORD_SEGMENT_HEADER FRH)
 {
-    DbgPrint("MFT Record Number: %ld\n", FRH->MFTRecordNumber);
+    DbgPrint("MFT Record Number: %ld\n", FRH->UpdateSequenceArray.FileRecordNumber);
 }
 
-static inline void PrintAttributeHeader(_In_ PAttribute Attr)
+static inline void PrintAttributeHeader(_In_ PATTRIBUTE_RECORD_HEADER Attr)
 {
-    DbgPrint("Attribute Type:        0x%X\n", Attr->AttributeType);
-    DbgPrint("Length:                %ld\n", Attr->Length);
-    DbgPrint("Nonresident Flag:      %ld\n", Attr->IsNonResident);
-    DbgPrint("Name Length:           %ld\n", Attr->NameLength);
-    DbgPrint("Name Offset:           %ld\n", Attr->NameOffset);
-    DbgPrint("Flags:                 0x%X\n", Attr->Flags);
-    DbgPrint("Attribute ID:          %ld\n", Attr->AttributeID);
-    if (!(Attr->IsNonResident))
+    DbgPrint("Attribute Type:         0x%X\n", Attr->TypeCode);
+    DbgPrint("Record Length:          %ld\n", Attr->RecordLength);
+    DbgPrint("Form Code:              %ld\n", Attr->FormCode);
+    DbgPrint("Name Length:            %ld\n", Attr->NameLength);
+    DbgPrint("Name Offset:            %ld\n", Attr->NameOffset);
+    DbgPrint("Flags:                  0x%X\n", Attr->Flags);
+    DbgPrint("Instance:               %ld\n", Attr->Instance);
+    if (!(Attr->FormCode))
     {
-        DbgPrint("Data Length:           %ld\n", Attr->Resident.DataLength);
-        DbgPrint("Data Offset:           0x%X\n", Attr->Resident.DataLength);
-        DbgPrint("Indexed Flag:          %ld\n", Attr->Resident.IndexedFlag);
+        DbgPrint("Value Length:            %ld\n", Attr->Form.Resident.ValueLength);
+        DbgPrint("Value Offset:            0x%X\n", Attr->Form.Resident.ValueOffset);
+        DbgPrint("Indexed Flag:            %ld\n", Attr->Form.Resident.Indexed);
     }
     else
     {
-        DbgPrint("First VCN:             %ld\n", Attr->NonResident.FirstVCN);
-        DbgPrint("Last VCN:              %ld\n", Attr->NonResident.LastVCN);
-        DbgPrint("Data Run Offset:       %ld\n", Attr->NonResident.DataRunsOffset);
-        DbgPrint("Compression Unit Size: %ld\n", Attr->NonResident.CompressionUnitSize);
-        DbgPrint("Allocated Size:        %ld\n", Attr->NonResident.AllocatedSize);
-        DbgPrint("Data Size:             %ld\n", Attr->NonResident.DataSize);
-        DbgPrint("Initialized Data Size: %ld\n", Attr->NonResident.InitalizedDataSize);
+        DbgPrint("Lowest VCN:             %ld\n", Attr->Form.Nonresident.LowestVcn);
+        DbgPrint("Highest VCN:            %ld\n", Attr->Form.Nonresident.HighestVcn);
+        DbgPrint("Mapping Pairs Offset:   %ld\n", Attr->Form.Nonresident.MappingPairsOffset);
+        DbgPrint("Compression Unit Shift: %ld\n", Attr->Form.Nonresident.CompressionUnitShift);
+        DbgPrint("Allocated Size:         %ld\n", Attr->Form.Nonresident.AllocatedLength);
+        DbgPrint("Data Size:              %ld\n", Attr->Form.Nonresident.FileSize);
+        DbgPrint("Initialized Data Size:  %ld\n", Attr->Form.Nonresident.ValidDataLength);
     }
 }
 
-static inline void PrintFilenameAttrHeader(_In_ FileNameEx* Attr)
+static inline void PrintFilenameAttrHeader(_In_ PFILE_NAME Attr)
 {
-    UINT64 FRN = GetFRNFromFileRef(Attr->ParentFileReference);
-    UINT16 SQN = GetSQNFromFileRef(Attr->ParentFileReference);
+    ULONGLONG FRN = GetFRNFromFileRef(Attr->ParentDirectory);
+    USHORT SQN = GetSQNFromFileRef(Attr->ParentDirectory);
 
     DbgPrint("Parent Dir FRN:   %ld\n", FRN);
     DbgPrint("Parent Dir SQN:   %ld\n", SQN);
-    DbgPrint("Creation Time:    %ld\n", Attr->CreationTime);
-    DbgPrint("Last Write Time:  %ld\n", Attr->LastWriteTime);
-    DbgPrint("Change Time:      %ld\n", Attr->ChangeTime);
-    DbgPrint("Last Access Time: %ld\n", Attr->LastAccessTime);
+    DbgPrint("Creation Time:    %I64d\n", Attr->CreationTime.QuadPart);
+    DbgPrint("Last Write Time:  %I64d\n", Attr->LastWriteTime.QuadPart);
+    DbgPrint("Change Time:      %I64d\n", Attr->ChangeTime.QuadPart);
+    DbgPrint("Last Access Time: %I64d\n", Attr->LastAccessTime.QuadPart);
     DbgPrint("Allocated Size:   %ld\n", Attr->AllocatedSize);
-    DbgPrint("Data Size:        %ld\n", Attr->DataSize);
-    DbgPrint("Flags:            0x%X\n", Attr->Flags);
-    DbgPrint("Filename:        \"%S\"\n", Attr->Name);
+    DbgPrint("Data Size:        %ld\n", Attr->FileSize);
+    DbgPrint("Flags:            0x%X\n", Attr->FileAttributes);
+    DbgPrint("Filename:        \"%S\"\n", Attr->FileName);
 }
 
-static inline void PrintStdInfoEx(_In_ StandardInformationEx* StdInfo)
+static inline void PrintStdInfoEx(_In_ PSTANDARD_INFORMATION StdInfo)
 {
-    DbgPrint("Change Time:      %lu\n", StdInfo->ChangeTime);
-    DbgPrint("Last Access Time: %lu\n", StdInfo->LastAccessTime);
-    DbgPrint("Last Write Time:  %lu\n", StdInfo->LastWriteTime);
-    DbgPrint("Creation Time:    %lu\n", StdInfo->CreationTime);
+    DbgPrint("Change Time:      %I64d\n", StdInfo->ChangeTime.QuadPart);
+    DbgPrint("Last Access Time: %I64d\n", StdInfo->LastAccessTime.QuadPart);
+    DbgPrint("Last Write Time:  %I64d\n", StdInfo->LastWriteTime.QuadPart);
+    DbgPrint("Creation Time:    %I64d\n", StdInfo->CreationTime.QuadPart);
 }
 
-static inline void PrintIndexRootEx(_In_ PIndexRootEx IndexRootData)
+static inline void PrintIndexRootEx(_In_ PINDEX_ROOT IndexRootData)
 {
     DbgPrint("Attribute Type:            0x%X\n", IndexRootData->AttributeType);
     DbgPrint("Collation Rule:            0x%X\n", IndexRootData->CollationRule);
@@ -189,9 +188,9 @@ static void PrintBTreeKey(_In_ PBTreeKey Key, _In_ ULONG Depth)
     if (!Key->IsLastEntry())
     {
         UNICODE_STRING FileName;
-        FileName.Length = GetFileName(Key)->NameLength * sizeof(WCHAR);
+        FileName.Length = GetFileName(Key)->FileNameLength * sizeof(WCHAR);
         FileName.MaximumLength = FileName.Length;
-        FileName.Buffer = GetFileName(Key)->Name;
+        FileName.Buffer = GetFileName(Key)->FileName;
         DbgPrint("|===%wZ (MFT ID: %ld, Flags: 0x%X)\n",
                  &FileName,
                  GetFRNFromFileRef(FileRef(Key)),

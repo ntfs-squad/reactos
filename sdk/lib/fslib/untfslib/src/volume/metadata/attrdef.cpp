@@ -11,11 +11,11 @@
 NTSTATUS
 Volume::GetAttributeTypeFromName(
     _Inout_z_ PWSTR AttributeTypeName,
-    _Out_ AttributeType* Type)
+    _Out_ ATTRIBUTE_TYPE_CODE* Type)
 {
     NTSTATUS Status;
     PFileRecord AttrDefFile;
-    PAttribute DataAttr;
+    PATTRIBUTE_RECORD_HEADER DataAttr;
     PAttrDefEntry TableEntry;
     ULONGLONG AttrDefDataSize;
     ULONG MaxIndex, NameCompareLength;
@@ -24,9 +24,9 @@ Volume::GetAttributeTypeFromName(
     // NOTE: Lookup is case-insensitive.
 
     // Get file record for $AttrDef and $DATA attribute.
-    Status = GetAttributeFromFileRecordNumber(TypeData,
+    Status = GetAttributeFromFileRecordNumber($DATA,
                                               NULL,
-                                              _AttrDef,
+                                              $AttrDef,
                                               &AttrDefFile,
                                               &DataAttr);
     if (!NT_SUCCESS(Status))
@@ -36,8 +36,8 @@ Volume::GetAttributeTypeFromName(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    AttrDefDataSize = DataAttr->NonResident.DataSize;
-    Buffer = new(NtfsNonPagedPool) UCHAR[DataAttr->NonResident.DataSize];
+    AttrDefDataSize = DataAttr->Form.Nonresident.FileSize;
+    Buffer = new(NtfsNonPagedPool) UCHAR[DataAttr->Form.Nonresident.FileSize];
     if (!Buffer)
     {
         Status = STATUS_INSUFFICIENT_RESOURCES;
@@ -48,7 +48,7 @@ Volume::GetAttributeTypeFromName(
                           Buffer,
                           &AttrDefDataSize,
                           0);
-    AttrDefDataSize = DataAttr->NonResident.DataSize - AttrDefDataSize;
+    AttrDefDataSize = DataAttr->Form.Nonresident.FileSize - AttrDefDataSize;
     MaxIndex = AttrDefDataSize / sizeof(AttrDefEntry);
     TableEntry = (PAttrDefEntry)Buffer;
     NameCompareLength = wcslen(AttributeTypeName) * sizeof(WCHAR);
@@ -61,7 +61,7 @@ Volume::GetAttributeTypeFromName(
                              NameCompareLength) == NameCompareLength)
         {
             // We found the attribute name!
-            *Type = AttributeType(TableEntry->AttributeType);
+            *Type = ATTRIBUTE_TYPE_CODE(TableEntry->AttributeType);
             Status = STATUS_SUCCESS;
             goto Done;
         }

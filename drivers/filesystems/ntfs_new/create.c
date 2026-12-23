@@ -227,9 +227,9 @@ NtfsFsdCreate(
     RtlZeroMemory(&FileCB->StreamCB->SectionObjectPointers, sizeof(SECTION_OBJECT_POINTERS));
 
     // Special case: We don't need a file size for the NULL $DATA stream of a directory.
-    PFileRecordHeader FRHeader = NtfsFileRecordGetHeader(FileCB->FileRec);
-    if ((FRHeader->Flags & FR_IS_DIRECTORY)
-        && FileCB->RequestedType == TypeData
+    PFILE_RECORD_SEGMENT_HEADER FRHeader = NtfsFileRecordGetHeader(FileCB->FileRec);
+    if ((FRHeader->Flags & FILE_RECORD_IS_DIRECTORY)
+        && FileCB->RequestedType == $DATA
         && FileCB->RequestedStream == NULL)
     {
         FileContext->FCBHeader.AllocationSize.QuadPart = 0;
@@ -238,7 +238,7 @@ NtfsFsdCreate(
         goto InitializeCacheMap;
     }
 
-    PAttribute DataAttr;
+    PATTRIBUTE_RECORD_HEADER DataAttr;
     Status = NtfsFileRecordGetAttribute(FileCB->FileRec,
                                         FileCB->RequestedType,
                                         FileCB->RequestedStream,
@@ -247,17 +247,17 @@ NtfsFsdCreate(
         Status = STATUS_OBJECT_NAME_NOT_FOUND;
     if (!NT_SUCCESS(Status))
         goto Done;
-    if (DataAttr->IsNonResident)
+    if (DataAttr->FormCode)
     {
-        FileContext->FCBHeader.AllocationSize.QuadPart = DataAttr->NonResident.AllocatedSize;
-        FileContext->FCBHeader.FileSize.QuadPart       = DataAttr->NonResident.DataSize;
-        FileContext->FCBHeader.ValidDataLength.QuadPart= DataAttr->NonResident.InitalizedDataSize;
+        FileContext->FCBHeader.AllocationSize.QuadPart = DataAttr->Form.Nonresident.AllocatedLength;
+        FileContext->FCBHeader.FileSize.QuadPart       = DataAttr->Form.Nonresident.FileSize;
+        FileContext->FCBHeader.ValidDataLength.QuadPart= DataAttr->Form.Nonresident.ValidDataLength;
     }
     else
     {
         FileContext->FCBHeader.AllocationSize.QuadPart = 0;
-        FileContext->FCBHeader.FileSize.QuadPart       = DataAttr->Resident.DataLength;
-        FileContext->FCBHeader.ValidDataLength.QuadPart= DataAttr->Resident.DataLength;
+        FileContext->FCBHeader.FileSize.QuadPart       = DataAttr->Form.Resident.ValueLength;
+        FileContext->FCBHeader.ValidDataLength.QuadPart= DataAttr->Form.Resident.ValueLength;
     }
 
 InitializeCacheMap:

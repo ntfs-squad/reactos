@@ -13,20 +13,20 @@ Volume::LoadUpcaseTable()
 {
     NTSTATUS Status;
     PFileRecord UpCaseFile;
-    PAttribute DataAttribute;
+    PATTRIBUTE_RECORD_HEADER DataAttribute;
     PWCHAR Table = NULL;
     ULONGLONG BytesToCopy = NUMBER_OF_UPCASE_ENTRIES * sizeof(WCHAR);
 
-    Status = GetAttributeFromFileRecordNumber(TypeData,
+    Status = GetAttributeFromFileRecordNumber($DATA,
                                               NULL,
-                                              _UpCase,
+                                              $UpCase,
                                               &UpCaseFile,
                                               &DataAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
 
     // Verify $UpCase size.
-    if ((GetAttributeDataSize(DataAttribute)) != BytesToCopy)
+    if ((ULONGLONG)GetAttributeDataSize(DataAttribute) != BytesToCopy)
     {
         Status = STATUS_FILE_CORRUPT_ERROR;
         goto Done;

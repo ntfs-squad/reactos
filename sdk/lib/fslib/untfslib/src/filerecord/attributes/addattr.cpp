@@ -10,7 +10,7 @@
 
 NTSTATUS
 FileRecord::SetAttributeDataSize(
-    _Inout_ PAttribute TargetAttribute,
+    _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
     _In_ ULONGLONG NewDataSize)
 {
     /* TODO: Determine if the attribute needs to be made non-resident.
@@ -18,12 +18,12 @@ FileRecord::SetAttributeDataSize(
      * Note: MS NTFS doesn't bother shrinking back down to resident once an
      * attribute is made non-resident. I want to try it though.
      */
-    if (TargetAttribute->IsNonResident || NewDataSize > MAXULONG)
+    if (TargetAttribute->FormCode || NewDataSize > MAXULONG)
         return STATUS_NOT_IMPLEMENTED;
 
-    const ULONG DataOffset = TargetAttribute->Resident.DataOffset;
-    const ULONG OldAttributeSize = TargetAttribute->Length;
-    const ULONG OldDataSize = TargetAttribute->Resident.DataLength;
+    const ULONG DataOffset = TargetAttribute->Form.Resident.ValueOffset;
+    const ULONG OldAttributeSize = TargetAttribute->RecordLength;
+    const ULONG OldDataSize = TargetAttribute->Form.Resident.ValueLength;
     const ULONG NewAttributeSize = ROUND_UP(DataOffset + (ULONG)NewDataSize, 8);
     const ULONG RemainingAttributeSize = Header->ActualSize - OldAttributeSize;
     const ULONG AvailableSize = Header->AllocatedSize - RemainingAttributeSize;
@@ -50,8 +50,8 @@ FileRecord::SetAttributeDataSize(
         RtlZeroMemory(AttributeStart + DataOffset + OldDataSize,
                       (SIZE_T)(NewDataSize - OldDataSize));
 
-    TargetAttribute->Length = NewAttributeSize;
-    TargetAttribute->Resident.DataLength = (ULONG)NewDataSize;
-    Header->ActualSize = TargetAttribute->Length + RemainingAttributeSize;
+    TargetAttribute->RecordLength = NewAttributeSize;
+    TargetAttribute->Form.Resident.ValueLength = (ULONG)NewDataSize;
+    Header->ActualSize = TargetAttribute->RecordLength + RemainingAttributeSize;
     return STATUS_SUCCESS;
 }

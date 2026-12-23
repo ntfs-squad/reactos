@@ -27,15 +27,15 @@ NTSTATUS
 Volume::LogFileService::InitializeLFS()
 {
     NTSTATUS Status;
-    PAttribute FileDataAttr;
+    PATTRIBUTE_RECORD_HEADER FileDataAttr;
     ULONGLONG LogFileSize;
 
     // We don't need to initialize Lfs if the volume is readonly.
     ASSERT(!DiskVolume->Configuration.IsReadOnly);
 
-    Status = DiskVolume->GetAttributeFromFileRecordNumber(TypeData,
+    Status = DiskVolume->GetAttributeFromFileRecordNumber($DATA,
                                                           NULL,
-                                                          _LogFile,
+                                                          $LogFile,
                                                           &LogFile,
                                                           &FileDataAttr);
     if (!NT_SUCCESS(Status))

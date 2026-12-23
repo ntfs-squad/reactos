@@ -12,10 +12,10 @@ static
 LONG
 CompareName(
     _In_ const PUNICODE_STRING FileName,
-    _In_ PFileNameEx IndexFileName)
+    _In_ PFILE_NAME IndexFileName)
 {
-    const USHORT Length = IndexFileName->NameLength * sizeof(WCHAR);
-    const UNICODE_STRING IndexName = {Length, Length, IndexFileName->Name};
+    const USHORT Length = IndexFileName->FileNameLength * sizeof(WCHAR);
+    const UNICODE_STRING IndexName = {Length, Length, IndexFileName->FileName};
 
     return RtlCompareUnicodeString(FileName, &IndexName, TRUE);
 }

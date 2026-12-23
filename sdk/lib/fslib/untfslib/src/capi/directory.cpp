@@ -16,8 +16,8 @@ NtfsFileRecordFindNextFile(
     _In_ PNtfsFileRecord File,
     _In_ BOOLEAN RestartScan,
     _Inout_opt_ PUNICODE_STRING FileNameFilter,
-    _Outptr_ PFileNameEx* Name,
-    _Outptr_result_maybenull_ PFileNameEx* ShortName)
+    _Outptr_ PFILE_NAME* Name,
+    _Outptr_result_maybenull_ PFILE_NAME* ShortName)
 {
     return reinterpret_cast<PFileRecord>(File)->FindNextFile(RestartScan,
                                                              FileNameFilter,

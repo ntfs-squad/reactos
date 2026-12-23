@@ -196,7 +196,7 @@ ULONGLONG NtfsInfoGetFileSize(PNtfsVolume Volume, ULONG Frn)
 {
     NTSTATUS Status;
     PNtfsFileRecord FileRecord;
-    PFileNameEx FileNameAttrib;
+    PFILE_NAME FileNameAttrib;
     ULONGLONG FileSize;
 
     Status = NtfsVolumeGetFileRecord(Volume, Frn, &FileRecord);
@@ -204,7 +204,7 @@ ULONGLONG NtfsInfoGetFileSize(PNtfsVolume Volume, ULONG Frn)
         return 0;
 
     Status = NtfsFileRecordGetResidentAttributeData(FileRecord,
-                                                    TypeFileName,
+                                                    $FILE_NAME,
                                                     NULL,
                                                     (PUCHAR*)(&FileNameAttrib));
     if (!NT_SUCCESS(Status))
@@ -259,7 +259,7 @@ int wmain(int argc, wchar_t* argv[])
     NtfsDevice Device;
     PNtfsVolume VolumeObject;
     NtfsMasterFileTableInfo MftInfo;
-    BootSector PartitionBootSector;
+    BOOT_SECTOR PartitionBootSector;
     NtfsConfiguration NtfsConfiguration;
     const BOOLEAN NoBanner = (argc > 1) && (_wcsicmp(argv[1], L"-nobanner") == 0);
 
@@ -331,21 +331,21 @@ int wmain(int argc, wchar_t* argv[])
     NtfsInformation.BytesPerSector = Device.BytesPerSector;
     NtfsInformation.BytesPerCluster = Device.BytesPerSector * PartitionBootSector.SectorsPerCluster;
     NtfsInformation.ClustersPerMftRecord = PartitionBootSector.ClustersPerFileRecord;
-    NtfsInformation.MftSize = NtfsInfoGetFileSize(VolumeObject, _MFT);
+    NtfsInformation.MftSize = NtfsInfoGetFileSize(VolumeObject, $MFT);
     NtfsInformation.MftStartCluster = MftInfo.MFTLCN;
     NtfsInformation.MftZoneStartCluster = MftInfo.MFTLCN;
     NtfsInformation.MftZoneEndCluster = MftInfo.MFTZoneEndLCN;
     NtfsInformation.MftMirrorStartCluster = MftInfo.MFTMirrLCN;
-    NtfsInformation._MftSize =     NtfsInfoGetFileSize(VolumeObject, _MFT);
-    NtfsInformation._MftMirrSize = NtfsInfoGetFileSize(VolumeObject, _MFTMirr);
-    NtfsInformation._LogFileSize = NtfsInfoGetFileSize(VolumeObject, _LogFile);
-    NtfsInformation._VolumeSize =  NtfsInfoGetFileSize(VolumeObject, _Volume);
-    NtfsInformation._AttrDefSize = NtfsInfoGetFileSize(VolumeObject, _AttrDef);
-    NtfsInformation._DotSize =     NtfsInfoGetFileSize(VolumeObject, _Root);
-    NtfsInformation._BitmapSize =  NtfsInfoGetFileSize(VolumeObject, _Bitmap);
-    NtfsInformation._BootSize =    NtfsInfoGetFileSize(VolumeObject, _Boot);
-    NtfsInformation._BadClusSize = NtfsInfoGetFileSize(VolumeObject, _BadClus);
-    NtfsInformation._UpCaseSize =  NtfsInfoGetFileSize(VolumeObject, _UpCase);
+    NtfsInformation._MftSize =     NtfsInfoGetFileSize(VolumeObject, $MFT);
+    NtfsInformation._MftMirrSize = NtfsInfoGetFileSize(VolumeObject, $MFTMirr);
+    NtfsInformation._LogFileSize = NtfsInfoGetFileSize(VolumeObject, $LogFile);
+    NtfsInformation._VolumeSize =  NtfsInfoGetFileSize(VolumeObject, $Volume);
+    NtfsInformation._AttrDefSize = NtfsInfoGetFileSize(VolumeObject, $AttrDef);
+    NtfsInformation._DotSize =     NtfsInfoGetFileSize(VolumeObject, $Root);
+    NtfsInformation._BitmapSize =  NtfsInfoGetFileSize(VolumeObject, $Bitmap);
+    NtfsInformation._BootSize =    NtfsInfoGetFileSize(VolumeObject, $Boot);
+    NtfsInformation._BadClusSize = NtfsInfoGetFileSize(VolumeObject, $BadClus);
+    NtfsInformation._UpCaseSize =  NtfsInfoGetFileSize(VolumeObject, $UpCase);
     PrintNtfsInformation(&NtfsInformation);
 
     return 0;

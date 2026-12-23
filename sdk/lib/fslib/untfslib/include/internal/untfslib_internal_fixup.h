@@ -1,18 +1,18 @@
-enum FixupAction
+enum UsaAction
 {
-    Apply,
-    Commit
+    VerifyAndRevert,
+    Transform
 };
 
 #ifdef __cplusplus
-class IFixupProtected
+class IUsaProtected
 {
 protected:
-    static NTSTATUS FixupWorker(
+    static NTSTATUS UsaWorker(
         _In_ const ULONG RecordSize,
-        _Inout_updates_bytes_(RecordSize) PNtfsRecordHeader Record,
-        _In_ FixupAction Action,
-        _In_reads_bytes_opt_(4) const char TypeId[4])
+        _Inout_updates_bytes_(RecordSize) PMULTI_SECTOR_HEADER Record,
+        _In_ UsaAction Action,
+        _In_reads_bytes_opt_(4) const char Signature[4])
     {
         /* Note: NTFS supports sector sizes of 512 and 4096.
          * However, NTFS places a USN on byte 512 regardless of sector size.
@@ -24,15 +24,15 @@ protected:
         ASSERT(RecordSize);
         ASSERT(Record);
 
-        if (TypeId)
+        if (Signature)
         {
-            BOOLEAN Result = RtlEqualMemory(Record->TypeID, TypeId, sizeof(Record->TypeID));
+            BOOLEAN Result = RtlEqualMemory(Record->Signature, Signature, sizeof(Record->Signature));
             if (!Result)
                 return STATUS_FILE_CORRUPT_ERROR;
         }
 
-        const ULONG UsaOffset = Record->UpdateSequenceOffset;
-        const ULONG UsaCount = Record->SizeOfUpdateSequence;
+        const ULONG UsaOffset = Record->UpdateSequenceArrayOffset;
+        const ULONG UsaCount = Record->UpdateSequenceArraySize;
 
         /* Check for corruption based on incompatible Usa data. */
         if (UsaCount == 0 ||
@@ -49,7 +49,7 @@ protected:
 
 // Hack: we aren't read for this yet. Requires LFS.
 #if 0
-        if (Action == Commit)
+        if (Action == Transform)
             IncrementUpdateSequenceNumber(Record);
 #endif
 
@@ -61,12 +61,12 @@ protected:
             PUSHORT SequenceNumber = (PUSHORT)((PUCHAR)Record + (i * SequenceNumberStride) - sizeof(USHORT));
             switch (Action)
             {
-            case Apply:
+            case VerifyAndRevert:
                 if (*SequenceNumber != UpdateSequenceNumber)
                     return STATUS_FILE_CORRUPT_ERROR;
                 *SequenceNumber = UpdateSequenceArray[i];
                 break;
-            case Commit:
+            case Transform:
                 UpdateSequenceArray[i] = *SequenceNumber;
                 *SequenceNumber = UpdateSequenceNumber;
                 break;

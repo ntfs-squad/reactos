@@ -28,11 +28,11 @@ Volume::MasterFileTable::GetFileRecord(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    if (FileRecordNumber == _MFT || FileRecordNumber == _MFTMirr)
+    if (FileRecordNumber == $MFT || FileRecordNumber == $MFTMirr)
     {
         ULONGLONG DiskOffset = MftMirrorPass ? MFTMirrDiskOffset : MFTDiskOffset;
         // $MFT is file record 0, $MFTMirr is file record 1, skip one file for $MFTMirr.
-        if (FileRecordNumber == _MFTMirr)
+        if (FileRecordNumber == $MFTMirr)
             DiskOffset += FileRecordSize;
         Status = DiskVolume->ReadVolume(DiskOffset, FileRecordSize, (*File)->Data);
         if (!NT_SUCCESS(Status))
@@ -47,7 +47,7 @@ Volume::MasterFileTable::GetFileRecord(
         ULONGLONG BytesRemaining = FileRecordSize;
         PFileRecord ChosenMftFile = MftMirrorPass ? MFTMirrFile : MFTFile;
         if (ChosenMftFile)
-            Status = ChosenMftFile->CopyData(TypeData,
+            Status = ChosenMftFile->CopyData($DATA,
                                              NULL,
                                              (*File)->Data,
                                              &BytesRemaining,
@@ -79,11 +79,11 @@ Done:
 // Utilizes MFTMirr to find an attribute if the MFT version doesn't have it.
 NTSTATUS
 Volume::MasterFileTable::GetAttributeFromFileRecordNumber(
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _In_ ULONGLONG FileRecordNumber,
     _Outptr_ PFileRecord* TargetFile,
-    _Outptr_ PAttribute* TargetAttribute)
+    _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute)
 {
     NTSTATUS Status;
 
@@ -123,7 +123,7 @@ NTSTATUS
 Volume::MasterFileTable::GetFileRecordFromQuery(
     _In_z_ PWCHAR Query,
     _Outptr_ PFileRecord* File,
-    _Out_ AttributeType* RequestedType,
+    _Out_ PATTRIBUTE_TYPE_CODE RequestedType,
     _Outptr_result_maybenull_ PWSTR* RequestedStream)
 {
     NTSTATUS Status;
@@ -132,13 +132,13 @@ Volume::MasterFileTable::GetFileRecordFromQuery(
     if (!Query)
         return STATUS_INVALID_PARAMETER;
 
-    *RequestedType = TypeData;
+    *RequestedType = $DATA;
     *RequestedStream = nullptr;
 
     if (*Query == L'\\')
         ++Query;
 
-    Status = GetFileRecord(_Root, &Record);
+    Status = GetFileRecord($Root, &Record);
     if (!NT_SUCCESS(Status))
         return Status;
 

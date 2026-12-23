@@ -12,15 +12,15 @@ NTSTATUS
 FileRecord::Directory::FindNextFile(
     _In_ BOOLEAN RestartScan,
     _Inout_opt_ PUNICODE_STRING FileNameFilter,
-    _Outptr_ PFileNameEx* Name,
-    _Outptr_result_maybenull_ PFileNameEx* ShortName)
+    _Outptr_ PFILE_NAME* Name,
+    _Outptr_result_maybenull_ PFILE_NAME* ShortName)
 {
     // Hide metadata files in reserved file records 0-15 and entries in $Extend.
 #define IsEligibleForEnumeration(_FileNameFilter, _Key)                          \
     (!(_Key)->IsLastEntry()                                                      \
     && !((_Key)->Flags & DIR_KEY_8DOT3)                                          \
-    && ((GetFRNFromFileRef(FileRef(_Key)) > _ReservedMax                        \
-        && GetFRNFromFileRef(GetFileName(_Key)->ParentFileReference) != _Extend) \
+    && ((GetFRNFromFileRef(FileRef(_Key)) > LAST_RESERVED_MFT_RECORD_NUMBER      \
+        && GetFRNFromFileRef(GetFileName(_Key)->ParentDirectory) != $Extend)     \
         || DiskVolume->Configuration.ShowHiddenMetadataFiles)                    \
     && DoesFileNameMatch(_FileNameFilter, _Key))
 

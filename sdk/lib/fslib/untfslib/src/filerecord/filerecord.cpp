@@ -31,18 +31,18 @@ FileRecord::Initialize()
     if (!Data)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    Header = (PFileRecordHeader)Data;
+    Header = (PFILE_RECORD_SEGMENT_HEADER)Data;
     return STATUS_SUCCESS;
 }
 
 NTSTATUS
 FileRecord::Verify()
 {
-    NTSTATUS Status = Fixup(Apply);
+    NTSTATUS Status = Fixup(VerifyAndRevert);
     if (!NT_SUCCESS(Status))
         return Status;
 
-    if (!FileRecordFlag(this, FR_IN_USE))
+    if (!FileRecordFlag(this, FILE_RECORD_IN_USE))
         return STATUS_NOT_FOUND;
 
     /* TODO: More extensive checking needed to pass file check here.
@@ -50,7 +50,7 @@ FileRecord::Verify()
      * and that the length of attributes make sense.
      */
 
-    if (!FileRecordFlag(this, FR_IS_DIRECTORY))
+    if (!FileRecordFlag(this, FILE_RECORD_IS_DIRECTORY))
         return STATUS_SUCCESS;
 
     Directory* Index = new(NtfsPagedPool, TAG_BTREE) Directory(DiskVolume);
@@ -67,14 +67,14 @@ FileRecord::Verify()
 
 NTSTATUS
 FileRecord::Fixup(
-    _In_ FixupAction Action)
+    _In_ UsaAction Action)
 {
     const ULONG FileRecordSize = DiskVolume->GetFileRecordSize();
     if (Header->AllocatedSize != FileRecordSize)
         return STATUS_FILE_CORRUPT_ERROR;
 
-    return FixupWorker(FileRecordSize,
-                       &(Header->Header), Action, "FILE");
+    return UsaWorker(FileRecordSize,
+                       &Header->MultiSectorHeader, Action, "FILE");
 }
 
 NTSTATUS
@@ -92,8 +92,8 @@ NTSTATUS
 FileRecord::FindNextFile(
     _In_ BOOLEAN RestartScan,
     _Inout_opt_ PUNICODE_STRING FileNameFilter,
-    _Outptr_ PFileNameEx* Name,
-    _Outptr_result_maybenull_ PFileNameEx* ShortName)
+    _Outptr_ PFILE_NAME* Name,
+    _Outptr_result_maybenull_ PFILE_NAME* ShortName)
 {
     if (!DirectoryIndex)
         return STATUS_NOT_A_DIRECTORY;

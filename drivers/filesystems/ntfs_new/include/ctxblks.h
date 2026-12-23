@@ -78,7 +78,7 @@ typedef struct _FileContextBlockEx
     ULONG CreateOptions;
     ACCESS_MASK DesiredAccess;
     UNICODE_STRING FileName;
-    AttributeType RequestedType;
+    ATTRIBUTE_TYPE_CODE RequestedType;
     PWSTR RequestedStream;
 
     /* TODO: Move to FsContext2.

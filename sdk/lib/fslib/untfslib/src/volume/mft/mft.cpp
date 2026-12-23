@@ -43,14 +43,14 @@ Volume::MasterFileTable::InitializeMft(
 {
     NTSTATUS Status;
 
-    if (FileRecordSize < sizeof(FileRecordHeader))
+    if (FileRecordSize < FIELD_OFFSET(FILE_RECORD_SEGMENT_HEADER, UpdateSequenceArray.UpdateSequenceNumber))
     {
         Status = STATUS_FILE_CORRUPT_ERROR;
         goto Done;
     }
 
     // Initialize $MFT
-    Status = GetFileRecord(_MFT, &MFTFile);
+    Status = GetFileRecord($MFT, &MFTFile);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Failed to get $MFT!\n");
@@ -58,7 +58,7 @@ Volume::MasterFileTable::InitializeMft(
     }
 
     // Initialize $MFTMirr
-    Status = GetFileRecord(_MFTMirr, &MFTMirrFile);
+    Status = GetFileRecord($MFTMirr, &MFTMirrFile);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Failed to get $MFTMirr!\n");
@@ -156,7 +156,7 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     // TODO: Update file timestamps
 
     // Insert the fixup array into the file record in memory.
-    Status = File->Fixup(Commit);
+    Status = File->Fixup(Transform);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to commit fixup! (Status: 0x%X)\n", Status);
@@ -164,9 +164,9 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     }
 
     ULONGLONG MFTWriteSize = FileRecordSize;
-    ULONGLONG MFTOffset = (((ULONGLONG)File->Header->MFTRecordNumber) * FileRecordSize);
+    ULONGLONG MFTOffset = (((ULONGLONG)File->Header->UpdateSequenceArray.FileRecordNumber) * FileRecordSize);
     // Write file record to $MFT.
-    Status = MFTFile->WriteAttributeData(TypeData,
+    Status = MFTFile->WriteAttributeData($DATA,
                                          NULL,
                                          File->Data,
                                          &MFTWriteSize,
@@ -175,16 +175,16 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     {
         DPRINT1("Unable to write to disk! (Status: 0x%X)\n", Status);
         // Attempt to revert Fixup
-        File->Fixup(Apply);
+        File->Fixup(VerifyAndRevert);
         return Status;
     }
     // TODO: Do something with MFTWriteSize.
 
-    if (IsFileRecordInMFTMirr(File->Header->MFTRecordNumber))
+    if (IsFileRecordInMFTMirr(File->Header->UpdateSequenceArray.FileRecordNumber))
     {
         // Write file record to $MFTMirr.
         ULONGLONG MFTMirrWriteSize = FileRecordSize;
-        Status = MFTMirrFile->WriteAttributeData(TypeData,
+        Status = MFTMirrFile->WriteAttributeData($DATA,
                                                  NULL,
                                                  File->Data,
                                                  &MFTMirrWriteSize,
@@ -193,14 +193,14 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
         {
             DPRINT1("Unable to write to MFT Mirror! (Status: 0x%X)\n", Status);
             // Attempt to revert Fixup
-            File->Fixup(Apply);
+            File->Fixup(VerifyAndRevert);
             return Status;
         }
         // TODO: Do something with MFTMirrWriteSize.
     }
 
     // Undo the fixup array to fix the file record in memory.
-    Status = File->Fixup(Apply);
+    Status = File->Fixup(VerifyAndRevert);
     if (!NT_SUCCESS(Status))
     {
         DPRINT1("Unable to revert fixup! (Status: 0x%X)\n", Status);
@@ -219,7 +219,7 @@ Volume::MasterFileTable::IsFileRecordNumberInUse(
     UCHAR BitmapSection;
 
     ULONGLONG Size = 1;
-    Status = MFTFile->CopyData(TypeBitmap,
+    Status = MFTFile->CopyData($BITMAP,
                                NULL,
                                &BitmapSection,
                                &Size,

@@ -21,15 +21,15 @@ Volume::GetFreeClusters(
     NTSTATUS Status;
     ULONGLONG BytesToRead;
     PFileRecord BitmapFile = nullptr;
-    PAttribute BitmapData = nullptr;
+    PATTRIBUTE_RECORD_HEADER BitmapData = nullptr;
     PUCHAR BitmapBuffer = nullptr;
 
     // Note: $Bitmap is *always* non-resident on Windows.
 
     // Get file record for $Bitmap and $DATA attribute.
-    Status = GetAttributeFromFileRecordNumber(TypeData,
+    Status = GetAttributeFromFileRecordNumber($DATA,
                                               NULL,
-                                              _Bitmap,
+                                              $Bitmap,
                                               &BitmapFile,
                                               &BitmapData);
     if (!NT_SUCCESS(Status))

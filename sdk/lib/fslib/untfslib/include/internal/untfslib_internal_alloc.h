@@ -17,7 +17,6 @@ NtfsIsNameInExpression(
     _In_ PUNICODE_STRING Name,
     _In_ BOOLEAN IgnoreCase,
     _In_opt_ PWCHAR UpcaseTable);
-
 #ifdef __cplusplus
 }
 #endif

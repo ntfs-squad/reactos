@@ -27,19 +27,19 @@ GetFileBasicInformation(
         return STATUS_BUFFER_TOO_SMALL;
 
     NTSTATUS Status;
-    PStandardInformationEx StdInfo;
+    PSTANDARD_INFORMATION StdInfo;
     Status = NtfsFileRecordGetResidentAttributeData(FileCB->FileRec,
-                                                    TypeStandardInformation,
+                                                    $STANDARD_INFORMATION,
                                                     NULL,
                                                     (PUCHAR*)&StdInfo);
     if (!NT_SUCCESS(Status))
         return Status;
 
-    Buffer->CreationTime.QuadPart = StdInfo->CreationTime;
-    Buffer->LastAccessTime.QuadPart = StdInfo->LastAccessTime;
-    Buffer->LastWriteTime.QuadPart = StdInfo->LastWriteTime;
-    Buffer->ChangeTime.QuadPart = StdInfo->ChangeTime;
-    Buffer->FileAttributes = StdInfo->FilePermissions;
+    Buffer->CreationTime = StdInfo->CreationTime;
+    Buffer->LastAccessTime = StdInfo->LastAccessTime;
+    Buffer->LastWriteTime = StdInfo->LastWriteTime;
+    Buffer->ChangeTime = StdInfo->ChangeTime;
+    Buffer->FileAttributes = StdInfo->FileAttributes;
     *Length -= sizeof(FILE_BASIC_INFORMATION);
     return Status;
 }
@@ -68,8 +68,8 @@ GetFileStandardInformation(
     case NTC_FILE_EX:
     {
         PFileContextBlockEx FileCB = FileObject->FsContext;
-        PFileRecordHeader FileRecordHeader = NtfsFileRecordGetHeader(FileCB->FileRec);
-        Buffer->Directory = !!(FileRecordHeader->Flags & FR_IS_DIRECTORY);
+        PFILE_RECORD_SEGMENT_HEADER FileRecordHeader = NtfsFileRecordGetHeader(FileCB->FileRec);
+        Buffer->Directory = !!(FileRecordHeader->Flags & FILE_RECORD_IS_DIRECTORY);
         Buffer->NumberOfLinks = FileRecordHeader->HardLinkCount;
         Buffer->DeletePending = !!(FileCB->CreateOptions & FILE_DELETE_ON_CLOSE);
         break;
@@ -137,7 +137,7 @@ GetFileInternalInformation(
     if (*Length < sizeof(FILE_INTERNAL_INFORMATION))
         return STATUS_BUFFER_TOO_SMALL;
 
-    Buffer->IndexNumber.QuadPart = NtfsFileRecordGetHeader(FileCB->FileRec)->MFTRecordNumber;
+    Buffer->IndexNumber.QuadPart = NtfsFileRecordGetHeader(FileCB->FileRec)->UpdateSequenceArray.FileRecordNumber;
     *Length -= sizeof(FILE_INTERNAL_INFORMATION);
     return STATUS_SUCCESS;
 }
@@ -209,9 +209,9 @@ GetFileNetworkOpenInformation(
         return STATUS_BUFFER_TOO_SMALL;
 
     NTSTATUS Status;
-    PStandardInformationEx StdInfo;
+    PSTANDARD_INFORMATION StdInfo;
     Status = NtfsFileRecordGetResidentAttributeData(FileCB->FileRec,
-                                                    TypeStandardInformation,
+                                                    $STANDARD_INFORMATION,
                                                     NULL,
                                                     (PUCHAR*)&StdInfo);
     if (!NT_SUCCESS(Status))
@@ -219,11 +219,11 @@ GetFileNetworkOpenInformation(
 
     Buffer->AllocationSize = FileCB->FileContext.FCBHeader.AllocationSize;
     Buffer->EndOfFile = FileCB->FileContext.FCBHeader.FileSize;
-    Buffer->CreationTime.QuadPart = StdInfo->CreationTime;
-    Buffer->LastAccessTime.QuadPart = StdInfo->LastAccessTime;
-    Buffer->LastWriteTime.QuadPart = StdInfo->LastWriteTime;
-    Buffer->ChangeTime.QuadPart = StdInfo->ChangeTime;
-    Buffer->FileAttributes = StdInfo->FilePermissions;
+    Buffer->CreationTime = StdInfo->CreationTime;
+    Buffer->LastAccessTime = StdInfo->LastAccessTime;
+    Buffer->LastWriteTime = StdInfo->LastWriteTime;
+    Buffer->ChangeTime = StdInfo->ChangeTime;
+    Buffer->FileAttributes = StdInfo->FileAttributes;
     *Length -= (sizeof(FILE_NETWORK_OPEN_INFORMATION));
     return Status;
 }
@@ -278,13 +278,13 @@ GetFileBothDirectoryInformation(
     ExEnterCriticalRegionAndAcquireResourceExclusive(&FileCB->FileContext.MainResource); {
     for (;;)
     {
-        PFileNameEx Name, ShortName;
+        PFILE_NAME Name, ShortName;
         Status = NtfsFileRecordFindNextFile(FileCB->FileRec, RestartScan, FileNameFilter, &Name, &ShortName);
         if (!NT_SUCCESS(Status))
             break;
         RestartScan = FALSE;
 
-        ULONG NameLength = Name->NameLength * sizeof(WCHAR);
+        ULONG NameLength = Name->FileNameLength * sizeof(WCHAR);
         ULONG EntrySize = (ULONG)ALIGN_UP(sizeof(*Buffer) + NameLength, LONGLONG);
         if (*Length < EntrySize)
         {
@@ -294,25 +294,25 @@ GetFileBothDirectoryInformation(
 
         Buffer->NextEntryOffset = EntrySize;
         Buffer->FileIndex = 0;
-        Buffer->CreationTime.QuadPart = Name->CreationTime;
-        Buffer->LastAccessTime.QuadPart = Name->LastAccessTime;
-        Buffer->LastWriteTime.QuadPart = Name->LastWriteTime;
-        Buffer->ChangeTime.QuadPart = Name->ChangeTime;
-        Buffer->EndOfFile.QuadPart = Name->DataSize;
+        Buffer->CreationTime = Name->CreationTime;
+        Buffer->LastAccessTime = Name->LastAccessTime;
+        Buffer->LastWriteTime = Name->LastWriteTime;
+        Buffer->ChangeTime = Name->ChangeTime;
+        Buffer->EndOfFile.QuadPart = Name->FileSize;
         Buffer->AllocationSize.QuadPart = Name->AllocatedSize;
-        Buffer->FileAttributes = Name->Flags;
-        if (Name->Flags & FN_DIRECTORY)
+        Buffer->FileAttributes = Name->FileAttributes;
+        if (Name->FileAttributes & FILE_ATTRIBUTE_NTFS_DIRECTORY)
             Buffer->FileAttributes |= FILE_ATTRIBUTE_DIRECTORY;
         Buffer->FileNameLength = NameLength;
         Buffer->EaSize = Name->Extended.EAInfo.PackedEASize;
-        RtlCopyMemory(Buffer->FileName, Name->Name, NameLength);
+        RtlCopyMemory(Buffer->FileName, Name->FileName, NameLength);
 
         Buffer->ShortNameLength = 0;
         RtlZeroMemory(Buffer->ShortName, sizeof(Buffer->ShortName));
         if (ShortName)
         {
-            Buffer->ShortNameLength = ShortName->NameLength * sizeof(WCHAR);
-            RtlCopyMemory(Buffer->ShortName, ShortName->Name, Buffer->ShortNameLength);
+            Buffer->ShortNameLength = ShortName->FileNameLength * sizeof(WCHAR);
+            RtlCopyMemory(Buffer->ShortName, ShortName->FileName, Buffer->ShortNameLength);
         }
 
         *Length -= EntrySize;

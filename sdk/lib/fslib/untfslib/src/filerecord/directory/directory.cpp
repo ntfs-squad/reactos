@@ -11,7 +11,7 @@
 NTSTATUS
 FileRecord::Directory::CreateNode(
     _In_ PFileRecord File,
-    _In_ PAttribute IndexAllocation,
+    _In_ PATTRIBUTE_RECORD_HEADER IndexAllocation,
     _Inout_ PBTreeKey ParentKey)
 {
     NTSTATUS Status;
@@ -25,7 +25,7 @@ FileRecord::Directory::CreateNode(
     if (!BufferData)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    PIndexBuffer Buffer = reinterpret_cast<PIndexBuffer>(BufferData);
+    PINDEX_BUFFER Buffer = reinterpret_cast<PINDEX_BUFFER>(BufferData);
     ULONGLONG BytesRemaining = RecordSize;
     // TODO: Check the directory bitmap before loading this index record.
     Status = File->CopyData(IndexAllocation,
@@ -37,10 +37,10 @@ FileRecord::Directory::CreateNode(
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    Status = Fixup(Apply, &Buffer->RecordHeader);
+    Status = Fixup(VerifyAndRevert, &Buffer->MultiSectorHeader);
     if (!NT_SUCCESS(Status))
         goto Done;
-    if (Buffer->VCN != Vcn)
+    if ((ULONGLONG)Buffer->VirtualClusterNumber != Vcn)
     {
         Status = STATUS_FILE_CORRUPT_ERROR;
         goto Done;
@@ -55,7 +55,7 @@ FileRecord::Directory::CreateNode(
 
     ParentKey->ChildNode->VCN = Vcn;
     Status = LoadNodeEntries(File, IndexAllocation, &Buffer->IndexHeader,
-                             RecordSize - FIELD_OFFSET(IndexBuffer, IndexHeader),
+                             RecordSize - FIELD_OFFSET(INDEX_BUFFER, IndexHeader),
                              ParentKey->ChildNode, ParentKey);
 
 Done:
@@ -68,30 +68,30 @@ FileRecord::Directory::LoadRootNode(
     _In_ PFileRecord File,
     _Inout_ PBTreeNode Node)
 {
-    PAttribute Root;
-    NTSTATUS Status = File->GetAttribute(TypeIndexRoot, NULL, &Root);
+    PATTRIBUTE_RECORD_HEADER Root;
+    NTSTATUS Status = File->GetAttribute($INDEX_ROOT, NULL, &Root);
     if (Status == STATUS_NOT_FOUND)
         Status = STATUS_FILE_CORRUPT_ERROR;
     if (!NT_SUCCESS(Status))
         return Status;
 
-    PIndexRootEx IndexRoot = reinterpret_cast<PIndexRootEx>(GetResidentDataPointer(Root));
-    PAttribute IndexAllocation;
-    Status = File->GetAttribute(TypeIndexAllocation, L"$I30", &IndexAllocation);
+    PINDEX_ROOT IndexRoot = reinterpret_cast<PINDEX_ROOT>(GetResidentDataPointer(Root));
+    PATTRIBUTE_RECORD_HEADER IndexAllocation;
+    Status = File->GetAttribute($INDEX_ALLOCATION, L"$I30", &IndexAllocation);
     if (!NT_SUCCESS(Status) && Status != STATUS_NOT_FOUND)
         return Status;
 
     return LoadNodeEntries(File, IndexAllocation,
                            &IndexRoot->Header,
-                           Root->Resident.DataLength - FIELD_OFFSET(IndexRootEx, Header),
+                           Root->Form.Resident.ValueLength - FIELD_OFFSET(INDEX_ROOT, Header),
                            Node, NULL);
 }
 
 NTSTATUS
 FileRecord::Directory::LoadNodeEntries(
     _In_ PFileRecord File,
-    _In_opt_ PAttribute IndexAllocation,
-    _In_reads_bytes_(HeaderBytes) const IndexNodeHeader* Header,
+    _In_opt_ PATTRIBUTE_RECORD_HEADER IndexAllocation,
+    _In_reads_bytes_(HeaderBytes) const INDEX_HEADER* Header,
     _In_ ULONG HeaderBytes,
     _Inout_ PBTreeNode Node,
     _In_opt_ PBTreeKey ParentKey)
@@ -125,12 +125,12 @@ FileRecord::Directory::LoadNodeEntries(
 
         if (!(Entry->Flags & INDEX_ENTRY_END))
         {
-            const ULONG NameOffset = FIELD_OFFSET(FileNameEx, Name);
+            const ULONG NameOffset = FIELD_OFFSET(FILE_NAME, FileName);
             if (Entry->StreamLength < NameOffset)
                 return STATUS_FILE_CORRUPT_ERROR;
 
-            const FileNameEx* Name = reinterpret_cast<const FileNameEx*>(Entry->IndexStream);
-            if (Name->NameLength * sizeof(WCHAR) > Entry->StreamLength - NameOffset)
+            const FILE_NAME* Name = reinterpret_cast<const FILE_NAME*>(Entry->IndexStream);
+            if (Name->FileNameLength * sizeof(WCHAR) > Entry->StreamLength - NameOffset)
                 return STATUS_FILE_CORRUPT_ERROR;
         }
 
@@ -166,7 +166,7 @@ NTSTATUS
 FileRecord::Directory::LoadDirectory(
     _In_ PFileRecord File)
 {
-    if (!FileRecordFlag(File, FR_IS_DIRECTORY))
+    if (!FileRecordFlag(File, FILE_RECORD_IS_DIRECTORY))
         return STATUS_NOT_A_DIRECTORY;
 
     BTreeNode NewRoot;
@@ -189,7 +189,7 @@ FileRecord::Directory::DoesFileNameMatch(
     _In_ BOOLEAN IgnoreCase)
 {
     UNICODE_STRING FileNameString;
-    PFileNameEx FileNameData;
+    PFILE_NAME FileNameData;
 
     // Optimization: last key is a dummy key and won't match with any file.
     if (!Key || Key->IsLastEntry())
@@ -201,8 +201,8 @@ FileRecord::Directory::DoesFileNameMatch(
 
     FileNameData = GetFileName(Key);
     RtlInitEmptyUnicodeString(&FileNameString,
-                              FileNameData->Name,
-                              ((FileNameData->NameLength) * sizeof(WCHAR)));
+                              FileNameData->FileName,
+                              ((FileNameData->FileNameLength) * sizeof(WCHAR)));
     FileNameString.Length = FileNameString.MaximumLength;
 
     if (IgnoreCase)
@@ -244,7 +244,7 @@ FileRecord::Directory::GetShortNameKey(
      */
 
     PBTreeKey FoundKey;
-    PFileNameEx FileNameData;
+    PFILE_NAME FileNameData;
     ULONGLONG TargetFRN;
 
     // If this is a dummy key, there is no short name
@@ -257,7 +257,7 @@ FileRecord::Directory::GetShortNameKey(
 
     // If the key is already a legal short name, there isn't another short name
     FileNameData = GetFileName(Key);
-    if (IsLegal8Dot3ShortName(FileNameData->Name, FileNameData->NameLength))
+    if (IsLegal8Dot3ShortName(FileNameData->FileName, FileNameData->FileNameLength))
         return NULL;
 
     TargetFRN = GetFRNFromFileRef(FileRef(Key));
@@ -273,7 +273,7 @@ FileRecord::Directory::GetShortNameKey(
         {
             FileNameData = GetFileName(FoundKey);
             if (GetFRNFromFileRef(FileRef(FoundKey)) == TargetFRN
-                && IsLegal8Dot3ShortName(FileNameData->Name, FileNameData->NameLength))
+                && IsLegal8Dot3ShortName(FileNameData->FileName, FileNameData->FileNameLength))
             {
                 return FoundKey;
             }
@@ -296,9 +296,9 @@ FileRecord::Directory::Directory(
 
 NTSTATUS
 FileRecord::Directory::Fixup(
-    _In_ FixupAction Action,
-    _Inout_ PNtfsRecordHeader Record)
+    _In_ UsaAction Action,
+    _Inout_ PMULTI_SECTOR_HEADER Record)
 {
-    return FixupWorker(BytesPerIndexRecord(DiskVolume),
+    return UsaWorker(BytesPerIndexRecord(DiskVolume),
                        Record, Action, "INDX");
 }

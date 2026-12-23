@@ -20,7 +20,7 @@ NtfsFileRecordDestroy(
     delete reinterpret_cast<PFileRecord>(Fr);
 }
 
-PFileRecordHeader
+PFILE_RECORD_SEGMENT_HEADER
 NtfsFileRecordGetHeader(
     _In_ PNtfsFileRecord Fr)
 {
@@ -37,9 +37,9 @@ NtfsFileRecordGetData(
 NTSTATUS
 NtfsFileRecordGetAttribute(
     _In_ PNtfsFileRecord Fr,
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Outptr_ PAttribute* TargetAttribute)
+    _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute)
 {
     return reinterpret_cast<PFileRecord>(Fr)->GetAttribute(Type, Name, TargetAttribute);
 }
@@ -47,7 +47,7 @@ NtfsFileRecordGetAttribute(
 NTSTATUS
 NtfsFileRecordGetResidentAttributeData(
     _In_     PNtfsFileRecord Fr,
-    _In_     AttributeType Type,
+    _In_     ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _Outptr_ PUCHAR *Data)
 {
@@ -57,8 +57,8 @@ NtfsFileRecordGetResidentAttributeData(
 NTSTATUS
 NtfsFileRecordFindNonResidentDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
-    _In_ PAttribute DataAttr,
-    _Outptr_result_maybenull_ PDataRun* DataRuns)
+    _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
+    _Outptr_result_maybenull_ PNTFS_EXTENT* DataRuns)
 {
     return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(DataAttr, DataRuns);
 }
@@ -66,9 +66,9 @@ NtfsFileRecordFindNonResidentDataFromAttribute(
 NTSTATUS
 NtfsFileRecordFindNonResidentData(
     _In_ PNtfsFileRecord Fr,
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Outptr_result_maybenull_ PDataRun* DataRuns)
+    _Outptr_result_maybenull_ PNTFS_EXTENT* DataRuns)
 {
     return reinterpret_cast<PFileRecord>(Fr)->FindNonResidentData(Type, Name, DataRuns);
 }
@@ -76,7 +76,7 @@ NtfsFileRecordFindNonResidentData(
 NTSTATUS
 NtfsFileRecordCopyData(
     _In_ PNtfsFileRecord Fr,
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
@@ -88,7 +88,7 @@ NtfsFileRecordCopyData(
 NTSTATUS
 NtfsFileRecordCopyDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
-    _In_ PAttribute Attr,
+    _In_ PATTRIBUTE_RECORD_HEADER Attr,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset)
@@ -99,7 +99,7 @@ NtfsFileRecordCopyDataFromAttribute(
 NTSTATUS
 NtfsFileRecordWriteAttributeData(
     _In_ PNtfsFileRecord Fr,
-    _In_ AttributeType AttrType,
+    _In_ ATTRIBUTE_TYPE_CODE AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,

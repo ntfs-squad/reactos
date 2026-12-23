@@ -10,7 +10,7 @@
 
 NTSTATUS
 FileRecord::Directory::AddFileToDirectory(
-    _In_ PFileNameEx FileToAdd)
+    _In_ PFILE_NAME FileToAdd)
 {
     /* Algorithm:
      *    - Log to LFS

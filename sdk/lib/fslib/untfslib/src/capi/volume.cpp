@@ -79,7 +79,7 @@ NtfsVolumeGetFileRecordFromQuery(
     _In_ PNtfsVolume DiskVolume,
     _In_z_ PWCHAR Query,
     _Outptr_ PNtfsFileRecord* File,
-    _Out_ AttributeType* RequestedType,
+    _Out_ ATTRIBUTE_TYPE_CODE* RequestedType,
     _Outptr_result_maybenull_ PWSTR* RequestedStream)
 {
     return reinterpret_cast<PVolume>(DiskVolume)->GetFileRecordFromQuery(Query,

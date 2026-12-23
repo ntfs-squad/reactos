@@ -30,17 +30,17 @@ NtfsGetVolumeInformation(
     RtlZeroMemory(Buffer, VolumeInfoSize);
     PNtfsFileRecord VolumeFile;
 
-    Status = NtfsVolumeGetFileRecord(VolumeCB->DiskVolume, _Volume, &VolumeFile);
+    Status = NtfsVolumeGetFileRecord(VolumeCB->DiskVolume, $Volume, &VolumeFile);
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    PStandardInformationEx StdInfo;
+    PSTANDARD_INFORMATION StdInfo;
     Status = NtfsFileRecordGetResidentAttributeData(VolumeFile,
-                                                    TypeStandardInformation,
+                                                    $STANDARD_INFORMATION,
                                                     NULL,
                                                     (PUCHAR*)&StdInfo);
     if (NT_SUCCESS(Status))
-        Buffer->VolumeCreationTime.QuadPart = StdInfo->CreationTime;
+        Buffer->VolumeCreationTime = StdInfo->CreationTime;
 
     NtfsFileRecordDestroy(VolumeFile);
 Done: ;

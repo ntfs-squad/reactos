@@ -144,16 +144,16 @@ NtfsFsdRead(
     }
 
     // Ensure the file has a valid resident StandardInformation attribute
-    PStandardInformationEx StdInfo;
+    PSTANDARD_INFORMATION StdInfo;
     Status = NtfsFileRecordGetResidentAttributeData(FileCB->FileRec,
-                                                    TypeStandardInformation,
+                                                    $STANDARD_INFORMATION,
                                                     NULL,
                                                     (PUCHAR*)&StdInfo);
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    ASSERT(!(StdInfo->FilePermissions & FILE_PERM_COMPRESSED));
-    ASSERT(!(StdInfo->FilePermissions & FILE_PERM_ENCRYPTED));
+    ASSERT(!(StdInfo->FileAttributes & FILE_ATTRIBUTE_COMPRESSED));
+    ASSERT(!(StdInfo->FileAttributes & FILE_ATTRIBUTE_ENCRYPTED));
 
     // TODO: Investigate minor function before reading
     if (IrpSp->MinorFunction == IRP_MN_COMPLETE)

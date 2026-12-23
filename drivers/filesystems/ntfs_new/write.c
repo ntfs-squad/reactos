@@ -44,7 +44,7 @@ NtfsFsdWrite(
     }
 
     PNtfsFileRecord FileRec = FileCB->FileRec;
-    AttributeType RequestedType = FileCB->RequestedType;
+    ATTRIBUTE_TYPE_CODE RequestedType = FileCB->RequestedType;
     PWSTR RequestedStream = FileCB->RequestedStream;
     ULONGLONG Length = RequestedLength;
     ULONGLONG Offset = RequestedOffset.QuadPart;

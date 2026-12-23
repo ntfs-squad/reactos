@@ -22,10 +22,10 @@
 #define MFTMirrDiskOffset (MFTMirrLCN * BytesPerCluster(DiskVolume))
 #define FileRecordOffset(FileRecordNumber) (FileRecordNumber * FileRecordSize)
 #define GetOffset(LCN) (LCN * BytesPerCluster(DiskVolume))
-#define GetRunSize(Run) (Run->Length * BytesPerCluster(DiskVolume))
+#define GetRunSize(Run) (Run->ClusterCount * BytesPerCluster(DiskVolume))
 
 #define GetFileName(Key) \
-    ((PFileNameEx)((Key)->Entry->IndexStream))
+    ((PFILE_NAME)((Key)->Entry->IndexStream))
 #define GetVCN(NodeKey) \
     (PULONGLONG)(NodeKey->Entry + NodeKey->Entry->EntryLength - sizeof(ULONGLONG))
 
@@ -51,21 +51,21 @@
 
 // Macro to get data pointer from a resident attribute pointer.
 #define GetResidentDataPointer(Attrib) (char*)(((ULONG_PTR)Attrib) + \
-                                               (Attrib->Resident.DataOffset))
+                                               (Attrib->Form.Resident.ValueOffset))
 
 // Macro to free memory from data run.
 #define FreeDataRun(x) while(x) { \
-    PDataRun tmp = x->NextRun;    \
+    PNTFS_EXTENT tmp = x->NextExtent;    \
     delete x;                     \
     x = tmp;                      \
 }
 
 // Macros to get values from a file reference
-#define GetFRNFromFileRef(x) (x & 0xFFFFFFFFFFFF)
-#define GetSQNFromFileRef(x) ((x << 48) >> 48) & 0xFFFF
+#define GetFRNFromFileRef(_FileRef) (((ULONGLONG)(_FileRef).SegmentNumberHighPart << 32) | (_FileRef).SegmentNumberLowPart)
+#define GetSQNFromFileRef(_FileRef) (_FileRef.SequenceNumber)
 #define GetNamePointer(x) (((char*)x) + (x->NameOffset))
 #define GetAttributeDataSize(Attribute1) \
-Attribute1->IsNonResident ? Attribute1->NonResident.DataSize : Attribute1->Resident.DataLength
+    ((Attribute1)->FormCode ? (Attribute1)->Form.Nonresident.FileSize : (Attribute1)->Form.Resident.ValueLength)
 
 #define NUMBER_OF_UPCASE_ENTRIES 0x10000
 #ifndef MAXULONGLONG

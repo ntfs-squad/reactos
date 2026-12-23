@@ -1,8 +1,8 @@
 #ifdef __cplusplus
-class FileRecord : public IFixupProtected
+class FileRecord : public IUsaProtected
 {
 public:
-    PFileRecordHeader Header = nullptr;
+    PFILE_RECORD_SEGMENT_HEADER Header = nullptr;
     PUCHAR Data = NULL;
 
     // ./filerecord.cpp
@@ -14,7 +14,7 @@ public:
     Verify();
     NTSTATUS
     Fixup(
-        _In_ FixupAction Action);
+        _In_ UsaAction Action);
 
     NTSTATUS
     FindFile(
@@ -24,43 +24,43 @@ public:
     FindNextFile(
         _In_ BOOLEAN RestartScan,
         _Inout_opt_ PUNICODE_STRING FileNameFilter,
-        _Outptr_ PFileNameEx* Name,
-        _Outptr_result_maybenull_ PFileNameEx* ShortName);
+        _Outptr_ PFILE_NAME* Name,
+        _Outptr_result_maybenull_ PFILE_NAME* ShortName);
     VOID
     RetryOnNextFile();
 
     // ./find.cpp
     NTSTATUS
     GetAttribute(
-        _In_ AttributeType Type,
+        _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PCWSTR Name,
-        _Outptr_ PAttribute* TargetAttribute);
+        _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute);
     NTSTATUS
     GetResidentAttributeData(
-        _In_ AttributeType Type,
+        _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
         _Outptr_ PUCHAR *Data);
     NTSTATUS
     FindNonResidentData(
-        _In_ PAttribute DataAttr,
-        _Outptr_result_maybenull_ PDataRun* DataRuns);
+        _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
+        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
     NTSTATUS
     FindNonResidentData(
-        _In_ AttributeType Type,
+        _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
-        _Outptr_result_maybenull_ PDataRun* DataRuns);
+        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
 
     // ./copy.cpp
     NTSTATUS
     CopyData(
-        _In_ AttributeType Type,
+        _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
         _Out_writes_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
     NTSTATUS
     CopyData(
-        _In_ PAttribute Attr,
+        _In_ PATTRIBUTE_RECORD_HEADER Attr,
         _Out_writes_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
@@ -68,7 +68,7 @@ public:
     // ./write.cpp
     NTSTATUS
     WriteAttributeData(
-    _In_ AttributeType AttrType,
+    _In_ ATTRIBUTE_TYPE_CODE AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
@@ -76,14 +76,14 @@ public:
 
     NTSTATUS
     WriteAttributeData(
-        _Inout_ PAttribute TargetAttribute,
+        _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
         _In_reads_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _Inout_ PULONGLONG Offset);
 
     NTSTATUS
     SetAttributeDataSize(
-        _Inout_ PAttribute TargetAttribute,
+        _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
         _In_ ULONGLONG NewDataSize);
 
 private:
@@ -94,19 +94,19 @@ private:
     // ./write.cpp
     NTSTATUS
     UpdateResidentData(
-        _Inout_ PAttribute TargetAttribute,
+        _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
         _In_reads_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
     NTSTATUS
     UpdateNonResidentData(
-        _In_ PAttribute TargetAttribute,
+        _In_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
         _In_reads_bytes_(*Length) PUCHAR Buffer,
         _Inout_ PULONGLONG Length,
         _In_ ULONGLONG Offset = 0);
 };
 
-class FileRecord::Directory : public IFixupProtected
+class FileRecord::Directory : public IUsaProtected
 {
 public:
     // ./directory.cpp
@@ -127,15 +127,15 @@ public:
     FindNextFile(
         _In_ BOOLEAN RestartScan,
         _Inout_opt_ PUNICODE_STRING FileNameFilter,
-        _Outptr_ PFileNameEx* Name,
-        _Outptr_result_maybenull_ PFileNameEx* ShortName);
+        _Outptr_ PFILE_NAME* Name,
+        _Outptr_result_maybenull_ PFILE_NAME* ShortName);
     VOID
     RetryOnNextFile();
 
     // ./editdir.cpp
     NTSTATUS
     AddFileToDirectory(
-        _In_ PFileNameEx FileToAdd);
+        _In_ PFILE_NAME FileToAdd);
     NTSTATUS
     RemoveFileFromDirectory(
         _In_ PBTreeKey FileToRemove);
@@ -151,12 +151,12 @@ private:
     // ./directory.cpp
     NTSTATUS
     Fixup(
-        _In_ FixupAction Action,
-        _Inout_ PNtfsRecordHeader Record);
+        _In_ UsaAction Action,
+        _Inout_ PMULTI_SECTOR_HEADER Record);
     NTSTATUS
     CreateNode(
         _In_ PFileRecord File,
-        _In_ PAttribute IndexAllocationAttribute,
+        _In_ PATTRIBUTE_RECORD_HEADER IndexAllocationAttribute,
         _Inout_ PBTreeKey ParentNodeKey);
     NTSTATUS
     LoadRootNode(
@@ -165,8 +165,8 @@ private:
     NTSTATUS
     LoadNodeEntries(
         _In_ PFileRecord File,
-        _In_opt_ PAttribute IndexAllocation,
-        _In_reads_bytes_(HeaderBytes) const IndexNodeHeader* Header,
+        _In_opt_ PATTRIBUTE_RECORD_HEADER IndexAllocation,
+        _In_reads_bytes_(HeaderBytes) const INDEX_HEADER* Header,
         _In_ ULONG HeaderBytes,
         _Inout_ PBTreeNode Node,
         _In_opt_ PBTreeKey ParentKey);

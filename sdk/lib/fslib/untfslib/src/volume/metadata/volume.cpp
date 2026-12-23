@@ -15,12 +15,12 @@ Volume::GetVolumeLabel(
 {
     NTSTATUS Status;
     PFileRecord VolumeFile;
-    PAttribute VolumeNameAttr;
+    PATTRIBUTE_RECORD_HEADER VolumeNameAttr;
 
     // Retrieve the $Volume file record and $VOLUME_NAME attribute
-    Status = GetAttributeFromFileRecordNumber(TypeVolumeName,
+    Status = GetAttributeFromFileRecordNumber($VOLUME_NAME,
                                               NULL,
-                                              _Volume,
+                                              $Volume,
                                               &VolumeFile,
                                               &VolumeNameAttr);
     if (!NT_SUCCESS(Status))
@@ -64,10 +64,10 @@ Volume::SetVolumeLabel(
 
     NTSTATUS Status;
     PFileRecord VolumeFile;
-    PAttribute VolumeNameAttr;
-    Status = GetAttributeFromFileRecordNumber(TypeVolumeName,
+    PATTRIBUTE_RECORD_HEADER VolumeNameAttr;
+    Status = GetAttributeFromFileRecordNumber($VOLUME_NAME,
                                               NULL,
-                                              _Volume,
+                                              $Volume,
                                               &VolumeFile,
                                               &VolumeNameAttr);
     if (!NT_SUCCESS(Status))
@@ -99,18 +99,18 @@ Volume::IsDirty(
 {
     NTSTATUS Status;
     PFileRecord VolumeFile;
-    PAttribute VolumeInformationAttribute;
+    PATTRIBUTE_RECORD_HEADER VolumeInformationAttribute;
 
-    Status = GetAttributeFromFileRecordNumber(TypeVolumeInformation,
+    Status = GetAttributeFromFileRecordNumber($VOLUME_INFORMATION,
                                               NULL,
-                                              _Volume,
+                                              $Volume,
                                               &VolumeFile,
                                               &VolumeInformationAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
 
-    PVolumeInformationEx VolumeInformation = (PVolumeInformationEx)GetResidentDataPointer(VolumeInformationAttribute);
-    *Dirty = (VolumeInformation->Flags & VOL_DIRTY) != 0;
+    PVOLUME_INFORMATION VolumeInformation = (PVOLUME_INFORMATION)GetResidentDataPointer(VolumeInformationAttribute);
+    *Dirty = (VolumeInformation->Flags & VOLUME_INFORMATION_DIRTY) != 0;
     delete VolumeFile;
     return Status;
 }

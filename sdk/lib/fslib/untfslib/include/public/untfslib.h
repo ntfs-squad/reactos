@@ -10,155 +10,152 @@
 #include "ntfsattribdef.h"
 
 #pragma pack(push, 1)
-typedef struct _BootSector
+typedef struct _BOOT_SECTOR
 {
-    UCHAR  JumpInstruction[3];     // Offset 0x00, Size 3
-    UCHAR  OEM_ID[8];              // Offset 0x03, Size 8
-    UINT16 BytesPerSector;         // Offset 0x0B, Size 2
-    UINT8  SectorsPerCluster;      // Offset 0x0D, Size 1
-    UCHAR  Reserved0[7];           // Offset 0x0E, Size 7
-    UINT8  MediaDescriptor;        // Offset 0x15, Size 1
-    UCHAR  Reserved1[2];           // Offset 0x16, Size 2
-    UINT16 SectorsPerTrack;        // Offset 0x18, Size 2
-    UINT16 NumberOfHeads;          // Offset 0x1A, Size 2
-    UCHAR  Reserved2[4];           // Offset 0x1C, Size 4
-    UCHAR  Reserved3[4];           // Offset 0x20, Size 4
-    UINT32 Unknown;                // Offset 0x24, Size 4
-    UINT64 SectorsInVolume;        // Offset 0x28, Size 8
-    UINT64 MFTLCN;                 // Offset 0x30, Size 8
-    UINT64 MFTMirrLCN;             // Offset 0x38, Size 8
-    INT8   ClustersPerFileRecord;  // Offset 0x40, Size 1
-    UCHAR  Reserved4[3];           // Offset 0x41, Size 3
-    INT8   ClustersPerIndexRecord; // Offset 0x44, Size 1
-    UCHAR  Reserved5[3];           // Offset 0x45, Size 3
-    UINT64 SerialNumber;           // Offset 0x48, Size 8
-    UINT32 Checksum;               // Offset 0x50, Size 4
-    UCHAR  BootStrap[426];         // Offset 0x54, Size 426
-    USHORT EndSector;              // Offset 0x1FE, Size 2
-} BootSector, *PBootSector;
+    UCHAR JumpInstruction[3];
+    UCHAR OEM_ID[8];
+    USHORT BytesPerSector;
+    UCHAR SectorsPerCluster;
+    UCHAR Reserved0[7];
+    UCHAR MediaDescriptor;
+    UCHAR Reserved1[2];
+    USHORT SectorsPerTrack;
+    USHORT NumberOfHeads;
+    UCHAR Reserved2[4];
+    UCHAR Reserved3[4];
+    ULONG Unknown;
+    ULONGLONG SectorsInVolume;
+    ULONGLONG MFTLCN;
+    ULONGLONG MFTMirrLCN;
+    CHAR ClustersPerFileRecord;
+    UCHAR Reserved4[3];
+    CHAR ClustersPerIndexRecord;
+    UCHAR Reserved5[3];
+    LONGLONG SerialNumber;
+    ULONG Checksum;
+    UCHAR BootStrap[426];
+    USHORT EndSector;
+} BOOT_SECTOR, *PBOOT_SECTOR;
 #pragma pack(pop)
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, JumpInstruction,        0x00, 3);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, OEM_ID,                 0x03, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, BytesPerSector,         0x0B, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, SectorsPerCluster,      0x0D, 1);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Reserved0,              0x0E, 7);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, MediaDescriptor,        0x15, 1);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Reserved1,              0x16, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, SectorsPerTrack,        0x18, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, NumberOfHeads,          0x1A, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Reserved2,              0x1C, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Reserved3,              0x20, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Unknown,                0x24, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, SectorsInVolume,        0x28, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, MFTLCN,                 0x30, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, MFTMirrLCN,             0x38, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, ClustersPerFileRecord,  0x40, 1);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Reserved4,              0x41, 3);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, ClustersPerIndexRecord, 0x44, 1);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Reserved5,              0x45, 3);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, SerialNumber,           0x48, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, Checksum,               0x50, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, BootStrap,              0x54, 426);
-ASSERT_FIELD_OFFSET_AND_LENGTH(BootSector, EndSector,              0x1FE, 2);
-C_ASSERT(sizeof(BootSector) == 0x200);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, JumpInstruction,        0x0000, 3);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, OEM_ID,                 0x0003, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, BytesPerSector,         0x000B, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, SectorsPerCluster,      0x000D, 1);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Reserved0,              0x000E, 7);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, MediaDescriptor,        0x0015, 1);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Reserved1,              0x0016, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, SectorsPerTrack,        0x0018, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, NumberOfHeads,          0x001A, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Reserved2,              0x001C, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Reserved3,              0x0020, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Unknown,                0x0024, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, SectorsInVolume,        0x0028, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, MFTLCN,                 0x0030, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, MFTMirrLCN,             0x0038, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, ClustersPerFileRecord,  0x0040, 1);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Reserved4,              0x0041, 3);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, ClustersPerIndexRecord, 0x0044, 1);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Reserved5,              0x0045, 3);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, SerialNumber,           0x0048, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, Checksum,               0x0050, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, BootStrap,              0x0054, 426);
+ASSERT_FIELD_OFFSET_AND_LENGTH(BOOT_SECTOR, EndSector,              0x01FE, 2);
+C_ASSERT(sizeof(BOOT_SECTOR) == 0x0200);
 
 /* NTFS file record numbers */
-enum FileRecordNumbers
+typedef enum _RESERVED_MFT_RECORD_NUMBER
 {
-    _MFT         = 0,
-    _MFTMirr     = 1,
-    _LogFile     = 2,
-    _Volume      = 3,
-    _AttrDef     = 4,
-    _Root        = 5,
-    _Bitmap      = 6,
-    _Boot        = 7,
-    _BadClus     = 8,
-    _Secure      = 9,
-    _UpCase      = 10,
-    _Extend      = 11,
-    _ReservedMax = 15,
-};
+    $MFT         = 0,
+    $MFTMirr     = 1,
+    $LogFile     = 2,
+    $Volume      = 3,
+    $AttrDef     = 4,
+    $Root        = 5,
+    $Bitmap      = 6,
+    $Boot        = 7,
+    $BadClus     = 8,
+    $Quota       = 9,
+    $Secure      = 9,
+    $UpCase      = 10,
+    $Extend      = 11,
+} RESERVED_MFT_RECORD_NUMBER, *PRESERVED_MFT_RECORD_NUMBER;
+#define LAST_RESERVED_MFT_RECORD_NUMBER 15
 
-/* File record flags */
-#define FR_IN_USE        0x01
-#define FR_IS_DIRECTORY  0x02
-#define FR_IS_EXTENSION  0x04
-#define FR_SPECIAL_INDEX 0x08
+// File record flags
+#define FILE_RECORD_IN_USE        0x01
+#define FILE_RECORD_IS_DIRECTORY  0x02
+#define FILE_RECORD_IS_EXTENSION  0x04
+#define FILE_RECORD_SPECIAL_INDEX 0x08
 
-/* NTFS file permission flags */
-#define FILE_PERM_READONLY   0x0001
-#define FILE_PERM_HIDDEN     0x0002
-#define FILE_PERM_SYSTEM     0x0004
-#define FILE_PERM_ARCHIVE    0x0020
-#define FILE_PERM_DEVICE     0x0040
-#define FILE_PERM_NORMAL     0x0080
-#define FILE_PERM_TEMP       0x0100
-#define FILE_PERM_SPARSE     0x0200
-#define FILE_PERM_REPARSE_PT 0x0400
-#define FILE_PERM_COMPRESSED 0x0800
-#define FILE_PERM_OFFLINE    0x1000
-#define FILE_PERM_NOT_INDXED 0x2000
-#define FILE_PERM_ENCRYPTED  0x4000
-
-// Forward declarations for DataRun struct because it's a linked list.
-struct DataRun;
-typedef struct DataRun *PDataRun;
-
-struct DataRun
+typedef struct _NTFS_EXTENT
 {
-    PDataRun  NextRun;
-    ULONGLONG LCN;
-    ULONGLONG Length; // In clusters
-};
+    struct _NTFS_EXTENT *NextExtent;
+    LCN LogicalClusterNumber;
+    ULONGLONG ClusterCount;
+} NTFS_EXTENT, *PNTFS_EXTENT;
 
-typedef struct _NtfsRecordHeader
+typedef struct _MULTI_SECTOR_HEADER
 {
-    UCHAR  TypeID[4];              // Offset 0x00, Size 4 ('FILE' or 'INDX')
-    UINT16 UpdateSequenceOffset;   // Offset 0x04, Size 2
-    UINT16 SizeOfUpdateSequence;   // Offset 0x06, Size 2
-    UINT64 LogFileSequenceNumber;  // Offset 0x08, Size 8
-} NtfsRecordHeader, *PNtfsRecordHeader;
-ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, TypeID,                0x00, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, UpdateSequenceOffset,  0x04, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, SizeOfUpdateSequence,  0x06, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(NtfsRecordHeader, LogFileSequenceNumber, 0x08, 8);
+    UCHAR Signature[4]; // 'FILE' or 'INDX'
+    USHORT UpdateSequenceArrayOffset;
+    USHORT UpdateSequenceArraySize;
+} MULTI_SECTOR_HEADER, *PMULTI_SECTOR_HEADER;
+ASSERT_FIELD_OFFSET_AND_LENGTH(MULTI_SECTOR_HEADER, Signature,                 0x00, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(MULTI_SECTOR_HEADER, UpdateSequenceArrayOffset, 0x04, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(MULTI_SECTOR_HEADER, UpdateSequenceArraySize,   0x06, 2);
 
-typedef struct _FileRecordHeader
+typedef struct _UPDATE_SEQUENCE_ARRAY
 {
-    NtfsRecordHeader Header;       // Offset 0x00, Size 16
-    UINT16 SequenceNumber;         // Offset 0x10, Size 2
-    UINT16 HardLinkCount;          // Offset 0x12, Size 2
-    UINT16 AttributeOffset;        // Offset 0x14, Size 2
-    UINT16 Flags;                  // Offset 0x16, Size 2
-    UINT32 ActualSize;             // Offset 0x18, Size 4
-    UINT32 AllocatedSize;          // Offset 0x1C, Size 4
-    UINT64 BaseFileRecord;         // Offset 0x20, Size 8
-    UINT16 NextAttributeID;        // Offset 0x28, Size 2
-    UINT16 Padding;                // Offset 0x2A, Size 2
-    UINT32 MFTRecordNumber;        // Offset 0x2C, Size 4
-} FileRecordHeader, *PFileRecordHeader;
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, Header,          0x00, 16);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, SequenceNumber,  0x10, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, HardLinkCount,   0x12, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, AttributeOffset, 0x14, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, Flags,           0x16, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, ActualSize,      0x18, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, AllocatedSize,   0x1C, 4);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, BaseFileRecord,  0x20, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, NextAttributeID, 0x28, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, Padding,         0x2A, 2);
-ASSERT_FIELD_OFFSET_AND_LENGTH(FileRecordHeader, MFTRecordNumber, 0x2C, 4);
+    ULONG FileRecordNumber;
+    USHORT UpdateSequenceNumber;
+    USHORT SavedWords[ANYSIZE_ARRAY];
+} UPDATE_SEQUENCE_ARRAY, *PUPDATE_SEQUENCE_ARRAY;
+ASSERT_FIELD_OFFSET_AND_LENGTH(UPDATE_SEQUENCE_ARRAY, FileRecordNumber,     0x00, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(UPDATE_SEQUENCE_ARRAY, UpdateSequenceNumber, 0x04, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(UPDATE_SEQUENCE_ARRAY, SavedWords,           0x06, 2);
+C_ASSERT(sizeof(UPDATE_SEQUENCE_ARRAY) == 0x08);
 
-typedef struct _IndexBuffer
+typedef struct _FILE_RECORD_SEGMENT_HEADER
 {
-    NtfsRecordHeader RecordHeader; // Offset 0x00, Size 16
-    ULONGLONG VCN;                 // Offset 0x10, Size 8
-    IndexNodeHeader IndexHeader;   // Offset 0x18, Size 16
-} IndexBuffer, *PIndexBuffer;
-ASSERT_FIELD_OFFSET_AND_LENGTH(IndexBuffer, RecordHeader, 0x00, 16);
-ASSERT_FIELD_OFFSET_AND_LENGTH(IndexBuffer, VCN,          0x10, 8);
-ASSERT_FIELD_OFFSET_AND_LENGTH(IndexBuffer, IndexHeader,  0x18, 16);
+    MULTI_SECTOR_HEADER MultiSectorHeader;
+    ULONGLONG LogFileSequenceNumber;
+    USHORT SequenceNumber;
+    USHORT HardLinkCount;
+    USHORT FirstAttributeOffset;
+    USHORT Flags;
+    ULONG ActualSize;
+    ULONG AllocatedSize;
+    FILE_REFERENCE BaseFileRecordSegment;
+    USHORT NextAttributeID;
+    UPDATE_SEQUENCE_ARRAY UpdateSequenceArray;
+} FILE_RECORD_SEGMENT_HEADER, *PFILE_RECORD_SEGMENT_HEADER;
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, MultiSectorHeader,     0x00, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, LogFileSequenceNumber, 0x08, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, SequenceNumber,        0x10, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, HardLinkCount,         0x12, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, FirstAttributeOffset,  0x14, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, Flags,                 0x16, 2);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, ActualSize,            0x18, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, AllocatedSize,         0x1C, 4);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, BaseFileRecordSegment, 0x20, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, NextAttributeID,       0x28, 2);
+// Padding @ 0x2A for 2 bytes
+ASSERT_FIELD_OFFSET_AND_LENGTH(FILE_RECORD_SEGMENT_HEADER, UpdateSequenceArray,   0x2C, 8);
+// Padding @ 0x34 for 4 bytes
+C_ASSERT(sizeof(FILE_RECORD_SEGMENT_HEADER) == 0x38);
+
+typedef struct _INDEX_BUFFER
+{
+    MULTI_SECTOR_HEADER MultiSectorHeader;
+    ULONGLONG LogSequenceNumber;
+    VCN VirtualClusterNumber;
+    INDEX_HEADER IndexHeader;
+} INDEX_BUFFER, *PINDEX_BUFFER;
+ASSERT_FIELD_OFFSET_AND_LENGTH(INDEX_BUFFER, MultiSectorHeader,    0x00, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(INDEX_BUFFER, LogSequenceNumber,    0x08, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(INDEX_BUFFER, VirtualClusterNumber, 0x10, 8);
+ASSERT_FIELD_OFFSET_AND_LENGTH(INDEX_BUFFER, IndexHeader,          0x18, 16);
+C_ASSERT(sizeof(INDEX_BUFFER) == 0x28);
 
 typedef struct _NtfsMasterFileTableInfo
 {
@@ -204,7 +201,7 @@ void
 NtfsFileRecordDestroy(
     _In_opt_ NtfsFileRecord* FileRecord);
 
-PFileRecordHeader
+PFILE_RECORD_SEGMENT_HEADER
 NtfsFileRecordGetHeader(
     _In_ NtfsFileRecord* FileRecord);
 
@@ -217,8 +214,8 @@ NtfsFileRecordFindNextFile(
     _In_ PNtfsFileRecord File,
     _In_ BOOLEAN RestartScan,
     _Inout_opt_ PUNICODE_STRING FileNameFilter,
-    _Outptr_ PFileNameEx* Name,
-    _Outptr_result_maybenull_ PFileNameEx* ShortName);
+    _Outptr_ PFILE_NAME* Name,
+    _Outptr_result_maybenull_ PFILE_NAME* ShortName);
 
 VOID
 NtfsFileRecordRetryOnNextFile(
@@ -227,34 +224,34 @@ NtfsFileRecordRetryOnNextFile(
 NTSTATUS
 NtfsFileRecordGetAttribute(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Outptr_ PAttribute* TargetAttribute);
+    _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute);
 
 NTSTATUS
 NtfsFileRecordGetResidentAttributeData(
     _In_     PNtfsFileRecord Fr,
-    _In_     AttributeType Type,
+    _In_     ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _Outptr_ PUCHAR* Data);
 
 NTSTATUS
 NtfsFileRecordFindNonResidentDataFromAttribute(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ PAttribute DataAttr,
-    _Outptr_result_maybenull_ PDataRun* DataRuns);
+    _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
+    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
 
 NTSTATUS
 NtfsFileRecordFindNonResidentData(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Outptr_result_maybenull_ PDataRun* DataRuns);
+    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
 
 NTSTATUS
 NtfsFileRecordCopyData(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
@@ -263,7 +260,7 @@ NtfsFileRecordCopyData(
 NTSTATUS
 NtfsFileRecordCopyDataFromAttribute(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ PAttribute Attr,
+    _In_ PATTRIBUTE_RECORD_HEADER Attr,
     _Out_writes_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
     _In_ ULONGLONG Offset);
@@ -271,7 +268,7 @@ NtfsFileRecordCopyDataFromAttribute(
 NTSTATUS
 NtfsFileRecordWriteAttributeData(
     _In_ NtfsFileRecord* FileRecord,
-    _In_ AttributeType AttrType,
+    _In_ ATTRIBUTE_TYPE_CODE AttrType,
     _In_opt_z_ PWSTR StreamName,
     _In_reads_bytes_(*Length) PUCHAR Buffer,
     _Inout_ PULONGLONG Length,
@@ -292,7 +289,7 @@ NtfsProbePartition(
     _In_      PNtfsDevice Device,
     _In_opt_  PNtfsConfiguration Configuration,
     _Outptr_opt_ PNtfsVolume* VolumeOut,
-    _Out_opt_ PBootSector BootSectorOut);
+    _Out_opt_ PBOOT_SECTOR BootSectorOut);
 
 /* Volume functions */
 VOID
@@ -346,7 +343,7 @@ NtfsVolumeGetFileRecordFromQuery(
     _In_ PNtfsVolume DiskVolume,
     _In_z_ PWCHAR Query,
     _Outptr_ PNtfsFileRecord* File,
-    _Out_ AttributeType* RequestedType,
+    _Out_ ATTRIBUTE_TYPE_CODE* RequestedType,
     _Outptr_result_maybenull_ PWSTR* RequestedStream);
 
 VOID

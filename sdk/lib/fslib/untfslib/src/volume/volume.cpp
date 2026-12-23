@@ -14,10 +14,10 @@ NtfsProbePartition(
     _In_      PNtfsDevice Device,
     _In_opt_  PNtfsConfiguration Configuration,
     _Outptr_opt_ PNtfsVolume* VolumeOut,
-    _Out_opt_ PBootSector BootSectorOut)
+    _Out_opt_ PBOOT_SECTOR BootSectorOut)
 {
     NTSTATUS Status;
-    BootSector PartitionBootSector;
+    BOOT_SECTOR PartitionBootSector;
 
     if (!Device)
         return STATUS_INVALID_PARAMETER;
@@ -122,12 +122,12 @@ Volume::~Volume()
 
 NTSTATUS
 Volume::Initialize(
-    _In_ const BootSector* PartitionBootSector,
+    _In_ const BOOT_SECTOR* PartitionBootSector,
     _In_opt_ PNtfsConfiguration Configuration)
 {
     NTSTATUS Status;
-    PVolumeInformationEx VolumeInfo;
-    PAttribute VolumeInfoAttribute;
+    PVOLUME_INFORMATION VolumeInfo;
+    PATTRIBUTE_RECORD_HEADER VolumeInfoAttribute;
     PFileRecord VolumeFile = NULL;
 
     if (Configuration)
@@ -153,7 +153,7 @@ Volume::Initialize(
 
     // Check for signs of corruption based on invalid boot sector information.
     if ((BytesPerSector != 512 && BytesPerSector != 4096)
-        || BytesPerIndexRecord(this) < sizeof(IndexBuffer))
+        || BytesPerIndexRecord(this) < sizeof(INDEX_BUFFER))
     {
         // TODO: Check backup boot sector and try to continue.
         __debugbreak();
@@ -172,16 +172,16 @@ Volume::Initialize(
         return Status;
 
     // Get the NTFS Major and Minor versions from $Volume.
-    Status = GetAttributeFromFileRecordNumber(TypeVolumeInformation,
+    Status = GetAttributeFromFileRecordNumber($VOLUME_INFORMATION,
                                               NULL,
-                                              _Volume,
+                                              $Volume,
                                               &VolumeFile,
                                               &VolumeInfoAttribute);
     if (!NT_SUCCESS(Status))
         return Status;
 
     // Get version information
-    VolumeInfo = (PVolumeInformationEx)GetResidentDataPointer(VolumeInfoAttribute);
+    VolumeInfo = (PVOLUME_INFORMATION)GetResidentDataPointer(VolumeInfoAttribute);
     Version.MajorVersion = VolumeInfo->MajorVersion;
     Version.MinorVersion = VolumeInfo->MinorVersion;
     DPRINT1("NTFS Version %ld.%ld\n", Version.MajorVersion, Version.MinorVersion);
@@ -233,7 +233,7 @@ NTSTATUS
 Volume::GetFileRecordFromQuery(
     _In_z_ PWCHAR Query,
     _Outptr_ PFileRecord* File,
-    _Out_ AttributeType* RequestedType,
+    _Out_ ATTRIBUTE_TYPE_CODE* RequestedType,
     _Outptr_result_maybenull_ PWSTR* RequestedStream)
 {
     return Mft->GetFileRecordFromQuery(Query, File, RequestedType, RequestedStream);
@@ -241,11 +241,11 @@ Volume::GetFileRecordFromQuery(
 
 NTSTATUS
 Volume::GetAttributeFromFileRecordNumber(
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
     _In_ ULONGLONG FileRecordNumber,
     _Outptr_ PFileRecord* TargetFile,
-    _Outptr_ PAttribute* TargetAttribute)
+    _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute)
 {
     return Mft->GetAttributeFromFileRecordNumber(Type, Name, FileRecordNumber, TargetFile, TargetAttribute);
 }

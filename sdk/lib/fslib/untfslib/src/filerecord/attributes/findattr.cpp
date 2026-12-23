@@ -11,9 +11,9 @@
 
 /* Find Attribute Functions */
 NTSTATUS
-FileRecord::GetAttribute(_In_     AttributeType Type,
+FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
                          _In_opt_z_ PCWSTR Name,
-                         _Outptr_ PAttribute* TargetAttribute)
+                         _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute)
 {
 #define NTFS_ATTRIBUTE_ALIGNMENT 8
     *TargetAttribute = nullptr;
@@ -21,8 +21,8 @@ FileRecord::GetAttribute(_In_     AttributeType Type,
     if (!Header || !Data)
         return STATUS_FILE_CORRUPT_ERROR;
 
-    ULONG DataPtr = Header->AttributeOffset;
-    if (DataPtr < sizeof(FileRecordHeader) || (DataPtr & 7) != 0 ||
+    ULONG DataPtr = Header->FirstAttributeOffset;
+    if (DataPtr < FIELD_OFFSET(FILE_RECORD_SEGMENT_HEADER, UpdateSequenceArray.UpdateSequenceNumber) || (DataPtr & 7) != 0 ||
         DataPtr > Header->ActualSize || Header->ActualSize > Header->AllocatedSize ||
         Header->AllocatedSize != DiskVolume->GetFileRecordSize())
     {
@@ -30,35 +30,37 @@ FileRecord::GetAttribute(_In_     AttributeType Type,
     }
 
     const SIZE_T NameLength = Name ? wcslen(Name) * sizeof(WCHAR) : 0;
-    PAttribute TestAttr;
+    PATTRIBUTE_RECORD_HEADER TestAttr;
     ULONG MinDataOffset;
     for (;;)
     {
         ULONG Remaining = Header->ActualSize - DataPtr;
-        if (Remaining < sizeof(TestAttr->AttributeType))
+        if (Remaining < sizeof(TestAttr->TypeCode))
             return STATUS_FILE_CORRUPT_ERROR;
 
-        TestAttr = reinterpret_cast<PAttribute>(&Data[DataPtr]);
-        if (TestAttr->AttributeType == TypeAttributeEndMarker)
+        TestAttr = reinterpret_cast<PATTRIBUTE_RECORD_HEADER>(&Data[DataPtr]);
+        if ((ULONG)TestAttr == ATTRIBUTE_END_MARKER)
             return STATUS_NOT_FOUND;
 
-        if (Remaining < FIELD_OFFSET(Attribute, Resident) || TestAttr->IsNonResident > 1)
+        if (Remaining < FIELD_OFFSET(ATTRIBUTE_RECORD_HEADER, Form.Resident) || TestAttr->FormCode > 1)
             return STATUS_FILE_CORRUPT_ERROR;
 
-        MinDataOffset = TestAttr->IsNonResident ? ATTR_NONRESIDENT_HEADER_SIZE : ATTR_RESIDENT_HEADER_SIZE;
-        if (TestAttr->Length < MinDataOffset
-            || (TestAttr->Length % NTFS_ATTRIBUTE_ALIGNMENT) != 0
-            || TestAttr->Length > Remaining)
+        MinDataOffset = TestAttr->FormCode
+            ? FIELD_OFFSET(ATTRIBUTE_RECORD_HEADER, Form.Nonresident.TotalAllocated)
+            : ATTR_RESIDENT_HEADER_SIZE;
+        if (TestAttr->RecordLength < MinDataOffset
+            || (TestAttr->RecordLength % NTFS_ATTRIBUTE_ALIGNMENT) != 0
+            || TestAttr->RecordLength > Remaining)
         {
             return STATUS_FILE_CORRUPT_ERROR;
         }
 
         /* Attributes are sorted by type. Search $ATTRIBUTE_LIST here when supported. */
-        if (TestAttr->AttributeType > (ULONG)Type)
+        if (TestAttr->TypeCode > (ULONG)Type)
             return STATUS_NOT_FOUND;
 
-        DataPtr += TestAttr->Length;
-        if (TestAttr->AttributeType != Type)
+        DataPtr += TestAttr->RecordLength;
+        if (TestAttr->TypeCode != Type)
             continue;
 
         ULONG AttrNameLength = TestAttr->NameLength * sizeof(WCHAR);
@@ -66,8 +68,8 @@ FileRecord::GetAttribute(_In_     AttributeType Type,
         {
             ULONG NameOffset = TestAttr->NameOffset;
             if (NameOffset < MinDataOffset
-                || NameOffset > TestAttr->Length
-                || AttrNameLength > TestAttr->Length - NameOffset)
+                || NameOffset > TestAttr->RecordLength
+                || AttrNameLength > TestAttr->RecordLength - NameOffset)
             {
                 return STATUS_FILE_CORRUPT_ERROR;
             }
@@ -83,23 +85,23 @@ FileRecord::GetAttribute(_In_     AttributeType Type,
     }
 
     /* *** Validation *** */
-    if (TestAttr->IsNonResident)
+    if (TestAttr->FormCode)
     {
-        const ULONG RunsOffset = TestAttr->NonResident.DataRunsOffset;
+        const ULONG RunsOffset = TestAttr->Form.Nonresident.MappingPairsOffset;
         if (RunsOffset < MinDataOffset
-            || RunsOffset >= TestAttr->Length
-            || (TestAttr->NonResident.FirstVCN == 0
-                && TestAttr->NonResident.InitalizedDataSize > TestAttr->NonResident.DataSize))
+            || RunsOffset >= TestAttr->RecordLength
+            || (TestAttr->Form.Nonresident.LowestVcn == 0
+                && TestAttr->Form.Nonresident.ValidDataLength > TestAttr->Form.Nonresident.FileSize))
         {
             return STATUS_FILE_CORRUPT_ERROR;
         }
     }
     else
     {
-        const ULONG DataOffset = TestAttr->Resident.DataOffset;
+        const ULONG DataOffset = TestAttr->Form.Resident.ValueOffset;
         if (DataOffset < MinDataOffset
-            || DataOffset > TestAttr->Length
-            || TestAttr->Resident.DataLength > TestAttr->Length - DataOffset)
+            || DataOffset > TestAttr->RecordLength
+            || TestAttr->Form.Resident.ValueLength > TestAttr->RecordLength - DataOffset)
         {
             return STATUS_FILE_CORRUPT_ERROR;
         }
@@ -107,51 +109,51 @@ FileRecord::GetAttribute(_In_     AttributeType Type,
 
     switch (Type)
     {
-    case TypeStandardInformation:
+    case $STANDARD_INFORMATION:
     {
         /* The fields starting at OwnerId were added in NTFS 3.0. */
-        if (TestAttr->IsNonResident
-            || TestAttr->Resident.DataLength < FIELD_OFFSET(StandardInformationEx, OwnerId))
+        if (TestAttr->FormCode
+            || TestAttr->Form.Resident.ValueLength < FIELD_OFFSET(STANDARD_INFORMATION, OwnerId))
             return STATUS_FILE_CORRUPT_ERROR;
         break;
     }
-    case TypeFileName:
+    case $FILE_NAME:
     {
-        const ULONG FileNameOffset = FIELD_OFFSET(FileNameEx, Name);
-        if (TestAttr->IsNonResident
-            || TestAttr->Resident.DataLength < FileNameOffset)
+        const ULONG FileNameOffset = FIELD_OFFSET(FILE_NAME, FileName);
+        if (TestAttr->FormCode
+            || TestAttr->Form.Resident.ValueLength < FileNameOffset)
             return STATUS_FILE_CORRUPT_ERROR;
 
-        const FileNameEx* FileName = reinterpret_cast<const FileNameEx*>(GetResidentDataPointer(TestAttr));
-        if (FileName->NameLength * sizeof(WCHAR) > TestAttr->Resident.DataLength - FileNameOffset)
+        const FILE_NAME* FileName = reinterpret_cast<const FILE_NAME*>(GetResidentDataPointer(TestAttr));
+        if (FileName->FileNameLength * sizeof(WCHAR) > TestAttr->Form.Resident.ValueLength - FileNameOffset)
             return STATUS_FILE_CORRUPT_ERROR;
         break;
     }
-    case TypeVolumeName:
+    case $VOLUME_NAME:
     {
-        if (TestAttr->IsNonResident
-            || TestAttr->Resident.DataLength % sizeof(WCHAR) != 0)
+        if (TestAttr->FormCode
+            || TestAttr->Form.Resident.ValueLength % sizeof(WCHAR) != 0)
             return STATUS_FILE_CORRUPT_ERROR;
         break;
     }
-    case TypeVolumeInformation:
+    case $VOLUME_INFORMATION:
     {
         /* The trailing reserved field is optional. */
-        if (TestAttr->IsNonResident
-            || TestAttr->Resident.DataLength < FIELD_OFFSET(VolumeInformationEx, Reserved2))
+        if (TestAttr->FormCode
+            || TestAttr->Form.Resident.ValueLength < FIELD_OFFSET(VOLUME_INFORMATION, Reserved2))
             return STATUS_FILE_CORRUPT_ERROR;
         break;
     }
-    case TypeIndexRoot:
+    case $INDEX_ROOT:
     {
-        if (TestAttr->IsNonResident
-            || TestAttr->Resident.DataLength < sizeof(IndexRootEx))
+        if (TestAttr->FormCode
+            || TestAttr->Form.Resident.ValueLength < sizeof(INDEX_ROOT))
             return STATUS_FILE_CORRUPT_ERROR;
         break;
     }
-    case TypeIndexAllocation:
+    case $INDEX_ALLOCATION:
     {
-        if (!TestAttr->IsNonResident)
+        if (!TestAttr->FormCode)
             return STATUS_FILE_CORRUPT_ERROR;
         break;
     }
@@ -165,17 +167,17 @@ FileRecord::GetAttribute(_In_     AttributeType Type,
 }
 
 NTSTATUS
-FileRecord::GetResidentAttributeData(_In_     AttributeType Type,
+FileRecord::GetResidentAttributeData(_In_     ATTRIBUTE_TYPE_CODE Type,
                                      _In_opt_z_ PWSTR Name,
                                      _Outptr_ PUCHAR *Data)
 {
-    PAttribute Attr;
+    PATTRIBUTE_RECORD_HEADER Attr;
     *Data = nullptr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
     if (!NT_SUCCESS(Status))
         return Status;
 
-    if (Attr->IsNonResident)
+    if (Attr->FormCode)
         return STATUS_INVALID_PARAMETER;
 
     *Data = reinterpret_cast<PUCHAR>(GetResidentDataPointer(Attr));
@@ -185,8 +187,8 @@ FileRecord::GetResidentAttributeData(_In_     AttributeType Type,
 
 NTSTATUS
 FileRecord::FindNonResidentData(
-    _In_ PAttribute DataAttr,
-    _Outptr_result_maybenull_ PDataRun* DataRuns)
+    _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
+    _Outptr_result_maybenull_ PNTFS_EXTENT* DataRuns)
 {
     // TODO: ADD VALIDATION
     /* Algorithm:
@@ -206,47 +208,47 @@ FileRecord::FindNonResidentData(
      */
 
     PUCHAR DataRunPtr;
-    PDataRun Head, Temp;
+    PNTFS_EXTENT Head, Temp;
     UINT8 LengthSize, OffsetSize;
     ULONGLONG PreviousLCN = 0;
     LONGLONG TestOffset = 0;
-    ULONGLONG AllocatedSize = DataAttr->NonResident.AllocatedSize;
+    ULONGLONG AllocatedSize = DataAttr->Form.Nonresident.AllocatedLength;
     ULONGLONG ReadSize = 0;
 
-    if (!DataAttr || !DataAttr->IsNonResident)
+    if (!DataAttr || !DataAttr->FormCode)
         return STATUS_INVALID_PARAMETER;
 
     // Get pointer to data run.
-    DataRunPtr = (PUCHAR)DataAttr + DataAttr->NonResident.DataRunsOffset;
+    DataRunPtr = (PUCHAR)DataAttr + DataAttr->Form.Nonresident.MappingPairsOffset;
 
     // Populate Head.
-    Head = new(NtfsPagedPool, TAG_DATA_RUN) DataRun();
-    Head->NextRun = NULL;
+    Head = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();
+    Head->NextExtent = NULL;
 
     // Length size is LSB, Offset size is MSB.
     LengthSize = *DataRunPtr & 0xF;
     OffsetSize = *DataRunPtr >> 4;
 
     // Copy length and LCN into linked list head.
-    RtlCopyMemory(&Head->Length,
+    RtlCopyMemory(&Head->ClusterCount,
                   DataRunPtr + 1,
                   LengthSize);
 
-    RtlCopyMemory(&Head->LCN,
+    RtlCopyMemory(&Head->LogicalClusterNumber,
                   DataRunPtr + 1 + LengthSize,
                   OffsetSize);
 
     // Populate children data runs for head, if available.
     Temp = Head;
-    PreviousLCN = Temp->LCN;
-    ReadSize += (Head->Length) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
+    PreviousLCN = Temp->LogicalClusterNumber;
+    ReadSize += (Head->ClusterCount) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
     DataRunPtr += 1 + LengthSize + OffsetSize;
 
     while (*DataRunPtr != '\0')
     {
         // Initialize next item in linked list.
-        Temp->NextRun = new(NtfsPagedPool, TAG_DATA_RUN) DataRun();
-        Temp = Temp->NextRun;
+        Temp->NextExtent = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();
+        Temp = Temp->NextExtent;
 
         // Get length and offset sizes for current data run.
         LengthSize = *DataRunPtr & 0xF;
@@ -257,11 +259,11 @@ FileRecord::FindNonResidentData(
         ASSERT(OffsetSize != 0);
 
         // Copy length and LCN into child data run.
-        RtlCopyMemory(&Temp->Length,
+        RtlCopyMemory(&Temp->ClusterCount,
                       DataRunPtr + 1,
                       LengthSize);
 
-        ReadSize += (Temp->Length) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
+        ReadSize += (Temp->ClusterCount) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
 
         /* Note: Child LCN's are relative to previous offset. They can be negative.
          * So the real LCN = Previous LCN + Current LCN.
@@ -275,13 +277,13 @@ FileRecord::FindNonResidentData(
         TestOffset = LONGLONG_SIGN_EXTEND(TestOffset, OffsetSize);
 
         // Assign LCN for this data run
-        Temp->LCN = PreviousLCN + TestOffset;
+        Temp->LogicalClusterNumber = PreviousLCN + TestOffset;
 
         // Move data run pointer to next item.
         DataRunPtr += OffsetSize + LengthSize + 1;
 
         // Update Previous Offset
-        PreviousLCN = Temp->LCN;
+        PreviousLCN = Temp->LogicalClusterNumber;
     }
 
     ASSERT(ReadSize == AllocatedSize);
@@ -293,11 +295,11 @@ FileRecord::FindNonResidentData(
 
 NTSTATUS
 FileRecord::FindNonResidentData(
-    _In_ AttributeType Type,
+    _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Outptr_result_maybenull_ PDataRun* DataRuns)
+    _Outptr_result_maybenull_ PNTFS_EXTENT* DataRuns)
 {
-    PAttribute Attr;
+    PATTRIBUTE_RECORD_HEADER Attr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
     if (!NT_SUCCESS(Status))
         return Status;
