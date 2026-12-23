@@ -118,7 +118,7 @@ NtfsFsdRead(
     PFILE_OBJECT FileObject = IrpSp->FileObject;
     PFileContextBlock FileContext = GetFileContextBlock(FileObject);
     LARGE_INTEGER ReadOffset = IrpSp->Parameters.Read.ByteOffset;
-    ULONGLONG RequestedLength = IrpSp->Parameters.Read.Length;
+    LONGLONG RequestedLength = IrpSp->Parameters.Read.Length;
 
     if (!FileContext)
     {
@@ -145,11 +145,11 @@ NtfsFsdRead(
 
     // Ensure the file has a valid resident StandardInformation attribute
     ULONG FileAttributes;
-    ULONGLONG BytesToRead = sizeof(FileAttributes);
+    LONGLONG BytesToRead = sizeof(FileAttributes);
     Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
                                              $STANDARD_INFORMATION,
                                              NULL,
-                                             (PUCHAR)&FileAttributes,
+                                             &FileAttributes,
                                              &BytesToRead,
                                              FIELD_OFFSET(STANDARD_INFORMATION, FileAttributes));
     if (!NT_SUCCESS(Status))
@@ -171,7 +171,7 @@ NtfsFsdRead(
     Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
                                              FileCB->RequestedType,
                                              FileCB->RequestedStream,
-                                             (PUCHAR)(GetBuffer(Irp)),
+                                             GetBuffer(Irp),
                                              &RequestedLength,
                                              ReadOffset.QuadPart);
     if (!NT_SUCCESS(Status))

@@ -26,8 +26,8 @@ Volume::GetVolumeLabel(
     if (!NT_SUCCESS(Status))
         return Status;
 
-    const ULONGLONG LabelLength = GetAttributeDataSize(VolumeNameAttr);
-    ULONGLONG BytesToRead = LabelLength;
+    const LONGLONG LabelLength = GetAttributeDataSize(VolumeNameAttr);
+    LONGLONG BytesToRead = LabelLength;
     if (LabelLength > *Length)
     {
         Status = STATUS_BUFFER_TOO_SMALL;
@@ -36,7 +36,7 @@ Volume::GetVolumeLabel(
 
     // Get the data from the attribute
     Status = VolumeFile->ReadAttributeData(VolumeNameAttr,
-                                           (PUCHAR)VolumeLabel,
+                                           VolumeLabel,
                                            &BytesToRead);
     if (!NT_SUCCESS(Status) || BytesToRead != 0)
         goto Done;
@@ -73,13 +73,13 @@ Volume::SetVolumeLabel(
     if (!NT_SUCCESS(Status))
         return Status;
 
-    ULONGLONG BytesToWrite = Length;
-    ULONGLONG Offset = 0;
+    LONGLONG BytesToWrite = Length;
+    LONGLONG Offset = 0;
     Status = VolumeFile->SetAttributeDataSize(VolumeNameAttr, Length);
     if (!NT_SUCCESS(Status))
         goto Done;
 
-    Status = VolumeFile->WriteAttributeData(VolumeNameAttr, (PUCHAR)VolumeLabel, &BytesToWrite, &Offset);
+    Status = VolumeFile->WriteAttributeData(VolumeNameAttr, VolumeLabel, &BytesToWrite, &Offset);
     if (!NT_SUCCESS(Status))
         goto Done;
 
@@ -109,7 +109,7 @@ Volume::IsDirty(
     if (!NT_SUCCESS(Status))
         return Status;
 
-    PVOLUME_INFORMATION VolumeInformation = (PVOLUME_INFORMATION)GetResidentDataPointer(VolumeInformationAttribute);
+    PVOLUME_INFORMATION VolumeInformation = reinterpret_cast<PVOLUME_INFORMATION>(GetResidentDataPointer(VolumeInformationAttribute));
     *Dirty = (VolumeInformation->Flags & VOLUME_INFORMATION_DIRTY) != 0;
     delete VolumeFile;
     return Status;

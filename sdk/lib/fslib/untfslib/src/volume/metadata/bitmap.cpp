@@ -9,8 +9,8 @@
 #include "untfslib_internal.h"
 
 // Macros for GetFreeClusters
-const UINT8 Zeros[16] = { 4, 3, 3, 2, 3, 2, 2, 1, 3, 2, 2, 1, 2, 1, 1, 0 };
-#define GetZerosFromNibble(x) Zeros[(UINT8)x]
+const UCHAR Zeros[16] = { 4, 3, 3, 2, 3, 2, 2, 1, 3, 2, 2, 1, 2, 1, 1, 0 };
+#define GetZerosFromNibble(x) Zeros[static_cast<UCHAR>(x)]
 #define GetZerosFromByte(x) GetZerosFromNibble(x & 0xF) + GetZerosFromNibble(x >> 4)
 #define IsBitSet(Byte, Bit) !!((Byte >> Bit) & 1)
 
@@ -19,7 +19,7 @@ Volume::GetFreeClusters(
     _Out_ PULONGLONG FreeClusters)
 {
     NTSTATUS Status;
-    ULONGLONG BytesToRead;
+    LONGLONG BytesToRead;
     PFileRecord BitmapFile = nullptr;
     PATTRIBUTE_RECORD_HEADER BitmapData = nullptr;
     PUCHAR BitmapBuffer = nullptr;
@@ -36,7 +36,7 @@ Volume::GetFreeClusters(
         return Status;
 
     // Get the size of $Bitmap
-    const ULONGLONG BitmapSize = GetAttributeDataSize(BitmapData);
+    const LONGLONG BitmapSize = GetAttributeDataSize(BitmapData);
     if (!BitmapSize)
     {
         Status = STATUS_FILE_CORRUPT_ERROR;
@@ -63,7 +63,7 @@ Volume::GetFreeClusters(
     }
 
     *FreeClusters = 0;
-    for (ULONGLONG i = 0; i < BitmapSize; i++)
+    for (LONGLONG i = 0; i < BitmapSize; i++)
         *FreeClusters += GetZerosFromByte(BitmapBuffer[i]);
 
 Done:

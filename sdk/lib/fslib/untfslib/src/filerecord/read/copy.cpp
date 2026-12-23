@@ -12,9 +12,9 @@ NTSTATUS
 FileRecord::ReadAttributeData(
     _In_     ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Out_writes_bytes_(*Length) PUCHAR Buffer,
-    _Inout_  PULONGLONG Length,
-    _In_     ULONGLONG Offset)
+    _Out_writes_bytes_(*Length) PVOID Buffer,
+    _Inout_  PLONGLONG Length,
+    _In_     LONGLONG Offset)
 {
     PATTRIBUTE_RECORD_HEADER Attr;
     NTSTATUS Status = GetAttribute(Type, Name, &Attr);
@@ -26,26 +26,30 @@ FileRecord::ReadAttributeData(
 NTSTATUS
 FileRecord::ReadAttributeData(
     _In_    PATTRIBUTE_RECORD_HEADER Attr,
-    _Out_writes_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _In_    ULONGLONG Offset)
+    _Out_writes_bytes_(*Length) PVOID Buffer,
+    _Inout_ PLONGLONG Length,
+    _In_    LONGLONG Offset)
 {
     ASSERT(Buffer);
     ASSERT(Attr);
 
+    if (*Length < 0 || Offset < 0)
+        return STATUS_INVALID_PARAMETER;
     if (*Length == 0)
         return STATUS_SUCCESS;
 
-    const ULONGLONG DataLength =  Attr->FormCode ? Attr->Form.Nonresident.FileSize : Attr->Form.Resident.ValueLength;
+    const LONGLONG DataLength = GetAttributeDataSize(Attr);
+    if (DataLength < 0)
+        return STATUS_FILE_CORRUPT_ERROR;
     if (Offset >= DataLength)
         return STATUS_END_OF_FILE;
 
     if (!(Attr->FormCode))
     {
-        const ULONG Chunk = min(*Length, DataLength - Offset);
+        const LONGLONG Chunk = min(*Length, DataLength - Offset);
         RtlCopyMemory(Buffer,
                       GetResidentDataPointer(Attr) + Offset,
-                      Chunk);
+                      static_cast<SIZE_T>(Chunk));
         *Length -= Chunk;
         return STATUS_SUCCESS;
     }
@@ -55,23 +59,26 @@ FileRecord::ReadAttributeData(
     if (!NT_SUCCESS(Status))
         return Status;
 
-    ULONGLONG BytesToRead = min(*Length, DataLength - Offset);
-    ULONGLONG ExtentOffset = Offset;
+    LONGLONG BytesToRead = min(*Length, DataLength - Offset);
+    LONGLONG ExtentOffset = Offset;
+    PUCHAR Destination = static_cast<PUCHAR>(Buffer);
     for (PNTFS_EXTENT Extent = Head; Extent && BytesToRead != 0; Extent = Extent->NextExtent)
     {
         const ULONGLONG ExtentSize = GetExtentSize(Extent);
-        if (ExtentOffset >= ExtentSize)
+        if (static_cast<ULONGLONG>(ExtentOffset) >= ExtentSize)
         {
-            ExtentOffset -= ExtentSize;
+            ExtentOffset -= static_cast<LONGLONG>(ExtentSize);
             continue;
         }
 
-        const ULONGLONG ChunkSize = min(BytesToRead, ExtentSize - ExtentOffset);
-        Status = DiskVolume->ReadVolume(GetOffset(Extent->LogicalClusterNumber) + ExtentOffset, ChunkSize, Buffer);
+        const LONGLONG ChunkSize = static_cast<LONGLONG>(min(static_cast<ULONGLONG>(BytesToRead),
+                                                            ExtentSize - ExtentOffset));
+        const ULONGLONG DiskOffset = GetOffset(static_cast<ULONGLONG>(Extent->LogicalClusterNumber)) + ExtentOffset;
+        Status = DiskVolume->ReadVolume(static_cast<LONGLONG>(DiskOffset), ChunkSize, Destination);
         if (!NT_SUCCESS(Status))
             break;
 
-        Buffer += ChunkSize;
+        Destination += ChunkSize;
         *Length -= ChunkSize;
         BytesToRead -= ChunkSize;
         ExtentOffset = 0;

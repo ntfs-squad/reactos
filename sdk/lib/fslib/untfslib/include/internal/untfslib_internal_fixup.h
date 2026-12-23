@@ -61,7 +61,8 @@ private:
             return STATUS_FILE_CORRUPT_ERROR;
         }
 
-        const PUSHORT UpdateSequenceArray = (PUSHORT)((PUCHAR)Record + UsaOffset);
+        PUCHAR RecordBytes = reinterpret_cast<PUCHAR>(Record);
+        const PUSHORT UpdateSequenceArray = reinterpret_cast<PUSHORT>(RecordBytes + UsaOffset);
         const USHORT UpdateSequenceNumber = UpdateSequenceArray[0];
 
 // Hack: we aren't read for this yet. Requires LFS.
@@ -75,7 +76,7 @@ private:
          */
         for (ULONG i = 1; i < UsaCount; i++)
         {
-            PUSHORT SequenceNumber = (PUSHORT)((PUCHAR)Record + (i * SequenceNumberStride) - sizeof(USHORT));
+            PUSHORT SequenceNumber = reinterpret_cast<PUSHORT>(RecordBytes + (i * SequenceNumberStride) - sizeof(USHORT));
             switch (Action)
             {
             case VerifyAndRevert:

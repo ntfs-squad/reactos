@@ -82,11 +82,11 @@ void __cdecl operator delete[](void* Object)
 #define MDL_SIZE \
     ALIGN_UP(4 * sizeof(PVOID) + 2 * sizeof(CSHORT) + 2 * sizeof(ULONG), PVOID)
 #define MDL_MAX_PAYLOAD_SIZE (MAXUSHORT - MDL_SIZE)
-#define MAX_BYTES_PER_MDL ((ULONG)(PAGE_SIZE * (MDL_MAX_PAYLOAD_SIZE / sizeof(ULONG_PTR))))
+#define MAX_BYTES_PER_MDL static_cast<ULONG>(PAGE_SIZE * (MDL_MAX_PAYLOAD_SIZE / sizeof(ULONG_PTR)))
 #elif NTDDI_VERSION <= NTDDI_VISTASP4
-#define MAX_BYTES_PER_MDL ((ULONG)((1ULL << 31) - PAGE_SIZE))
+#define MAX_BYTES_PER_MDL static_cast<ULONG>((1ULL << 31) - PAGE_SIZE)
 #else
-#define MAX_BYTES_PER_MDL ((ULONG)((1ULL << 32) - PAGE_SIZE))
+#define MAX_BYTES_PER_MDL static_cast<ULONG>((1ULL << 32) - PAGE_SIZE)
 #endif
 
 typedef BOOLEAN (NTAPI *PRtlIsNameInExpression)(
@@ -185,9 +185,9 @@ NtfsAssertPagedCode(VOID)
 
 static NTSTATUS
 AccessVolumeAligned(_In_    PNtfsDevice Device,
-                    _In_    ULONGLONG Offset,
-                    _In_    ULONGLONG Length,
-                    _Inout_ PUCHAR Buffer,
+                    _In_    LONGLONG Offset,
+                    _In_    LONGLONG Length,
+                    _Inout_ PVOID Buffer,
                     _In_    BOOLEAN Write)
 {
     BOOL Result;
@@ -200,23 +200,24 @@ AccessVolumeAligned(_In_    PNtfsDevice Device,
     ASSERT(Length % Device->BytesPerSector == 0);                 /* Length is sector aligned */
     ASSERT(reinterpret_cast<ULONG_PTR>(Buffer) % PAGE_SIZE == 0); /* Buffer is page aligned */
 
+    PUCHAR CurrentBuffer = static_cast<PUCHAR>(Buffer);
     while (Length)
     {
         OVERLAPPED Position = {};
-        ULONG ChunkLength = min(Length, MAX_BYTES_PER_MDL);
-        Position.Offset = (DWORD)Offset;
-        Position.OffsetHigh = (DWORD)(Offset >> 32);
+        ULONG ChunkLength = static_cast<ULONG>(min(Length, MAX_BYTES_PER_MDL));
+        Position.Offset = static_cast<DWORD>(Offset);
+        Position.OffsetHigh = static_cast<DWORD>(Offset >> 32);
 
         if (Write)
-            Result = WriteFile(VolumeHandle, Buffer, ChunkLength, &BytesAccessed, &Position);
+            Result = WriteFile(VolumeHandle, CurrentBuffer, ChunkLength, &BytesAccessed, &Position);
         else
-            Result = ReadFile(VolumeHandle, Buffer, ChunkLength, &BytesAccessed, &Position);
+            Result = ReadFile(VolumeHandle, CurrentBuffer, ChunkLength, &BytesAccessed, &Position);
 
         if (!Result || BytesAccessed != ChunkLength)
             return STATUS_UNSUCCESSFUL;
 
         Offset += ChunkLength;
-        Buffer += ChunkLength;
+        CurrentBuffer += ChunkLength;
         Length -= ChunkLength;
     }
 
@@ -225,9 +226,9 @@ AccessVolumeAligned(_In_    PNtfsDevice Device,
 
 static NTSTATUS
 AccessVolume(_In_    PNtfsDevice Device,
-             _In_    ULONGLONG Offset,
-             _In_    ULONGLONG Length,
-             _Inout_ PUCHAR Buffer,
+             _In_    LONGLONG Offset,
+             _In_    LONGLONG Length,
+             _Inout_ PVOID Buffer,
              _In_    BOOLEAN Write)
 {
     NTSTATUS Status;
@@ -239,8 +240,9 @@ AccessVolume(_In_    PNtfsDevice Device,
     if (!Buffer || !BytesPerSector)
         return STATUS_INVALID_PARAMETER;
 
-    ULONGLONG AlignedOffset = Offset - (Offset % BytesPerSector);
-    ULONGLONG AlignedLength = ROUND_UP((ULONGLONG)(Offset % BytesPerSector) + Length, (ULONGLONG)BytesPerSector);
+    LONGLONG AlignedOffset = Offset - (Offset % BytesPerSector);
+    LONGLONG AlignedLength = static_cast<LONGLONG>(
+        ROUND_UP(static_cast<ULONGLONG>(Offset % BytesPerSector) + Length, static_cast<ULONGLONG>(BytesPerSector)));
     // Optimization: if the buffer is already aligned, we can call AccessVolumeAligned directly.
     if (AlignedOffset == Offset
         && AlignedLength == Length
@@ -251,7 +253,7 @@ AccessVolume(_In_    PNtfsDevice Device,
 
     // Buffer is not page aligned, create a temporary buffer that is page aligned.
     PUCHAR TemporaryBuffer = static_cast<PUCHAR>(VirtualAlloc(NULL,
-                                                              AlignedLength,
+                                                              static_cast<SIZE_T>(AlignedLength),
                                                               MEM_RESERVE | MEM_COMMIT,
                                                               PAGE_READWRITE));
     if (!TemporaryBuffer)
@@ -273,13 +275,13 @@ AccessVolume(_In_    PNtfsDevice Device,
 Complete:
     if (!Write)
     {
-        CopyMemory(Buffer, TemporaryBuffer + (Offset - AlignedOffset), Length);
+        CopyMemory(Buffer, TemporaryBuffer + (Offset - AlignedOffset), static_cast<SIZE_T>(Length));
     }
     else /* Write */
     {
         RtlCopyMemory(TemporaryBuffer + (Offset % BytesPerSector),
                       Buffer,
-                      Length);
+                      static_cast<SIZE_T>(Length));
 
         Status = AccessVolumeAligned(Device,
                                      AlignedOffset,
@@ -301,20 +303,20 @@ extern "C" {
 
 NTSTATUS
 NtfsReadVolume(_In_    PNtfsDevice Device,
-               _In_    ULONGLONG Offset,
-               _In_    ULONGLONG Length,
-               _Out_writes_bytes_all_(Length) PUCHAR Buffer)
+               _In_    LONGLONG Offset,
+               _In_    LONGLONG Length,
+               _Out_writes_bytes_all_(Length) PVOID Buffer)
 {
     return AccessVolume(Device, Offset, Length, Buffer, FALSE);
 }
 
 NTSTATUS
 NtfsWriteVolume(_In_    PNtfsDevice Device,
-                _In_    ULONGLONG Offset,
-                _In_    ULONGLONG Length,
-                _In_reads_bytes_(Length) PUCHAR Buffer)
+                _In_    LONGLONG Offset,
+                _In_    LONGLONG Length,
+                _In_reads_bytes_(Length) const VOID* Buffer)
 {
-    return AccessVolume(Device, Offset, Length, Buffer, TRUE);
+    return AccessVolume(Device, Offset, Length, const_cast<PVOID>(Buffer), TRUE);
 }
 
 BOOLEAN

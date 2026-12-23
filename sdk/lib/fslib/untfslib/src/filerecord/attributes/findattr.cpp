@@ -39,7 +39,7 @@ FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
             return STATUS_FILE_CORRUPT_ERROR;
 
         TestAttr = reinterpret_cast<PATTRIBUTE_RECORD_HEADER>(&Data[DataPtr]);
-        if ((ULONG)TestAttr == ATTRIBUTE_END_MARKER)
+        if (static_cast<ULONG>(reinterpret_cast<ULONG_PTR>(TestAttr)) == ATTRIBUTE_END_MARKER)
             return STATUS_NOT_FOUND;
 
         if (Remaining < FIELD_OFFSET(ATTRIBUTE_RECORD_HEADER, Form.Resident) || TestAttr->FormCode > 1)
@@ -56,7 +56,7 @@ FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
         }
 
         /* Attributes are sorted by type. Search $ATTRIBUTE_LIST here when supported. */
-        if (TestAttr->TypeCode > (ULONG)Type)
+        if (TestAttr->TypeCode > static_cast<ULONG>(Type))
             return STATUS_NOT_FOUND;
 
         DataPtr += TestAttr->RecordLength;
@@ -218,7 +218,7 @@ FileRecord::GetNonresidentExtents(
         return STATUS_INVALID_PARAMETER;
 
     // Get pointer to mapping pairs.
-    MappingPairs = (PUCHAR)DataAttr + DataAttr->Form.Nonresident.MappingPairsOffset;
+    MappingPairs = reinterpret_cast<PUCHAR>(DataAttr) + DataAttr->Form.Nonresident.MappingPairsOffset;
 
     // Populate Head.
     Head = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();

@@ -26,12 +26,12 @@ FileRecord::Directory::CreateNode(
         return STATUS_INSUFFICIENT_RESOURCES;
 
     PINDEX_BUFFER Buffer = reinterpret_cast<PINDEX_BUFFER>(BufferData);
-    ULONGLONG BytesRemaining = RecordSize;
+    LONGLONG BytesRemaining = RecordSize;
     // TODO: Check the directory bitmap before loading this index record.
     Status = File->ReadAttributeData(IndexAllocation,
                                      BufferData,
                                      &BytesRemaining,
-                                     GetAllocationOffsetFromVCN(Vcn));
+                                     static_cast<LONGLONG>(GetAllocationOffsetFromVCN(Vcn)));
     if (BytesRemaining && NT_SUCCESS(Status))
         Status = STATUS_FILE_CORRUPT_ERROR;
     if (!NT_SUCCESS(Status))
@@ -40,7 +40,7 @@ FileRecord::Directory::CreateNode(
     Status = VerifyAndRevertUsaBlock(RecordSize, &Buffer->MultiSectorHeader, "INDX");
     if (!NT_SUCCESS(Status))
         goto Done;
-    if ((ULONGLONG)Buffer->VirtualClusterNumber != Vcn)
+    if (static_cast<ULONGLONG>(Buffer->VirtualClusterNumber) != Vcn)
     {
         Status = STATUS_FILE_CORRUPT_ERROR;
         goto Done;

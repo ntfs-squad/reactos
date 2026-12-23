@@ -197,7 +197,7 @@ ULONGLONG NtfsInfoGetFileSize(PNtfsVolume Volume, ULONG Frn)
     NTSTATUS Status;
     PNtfsFileRecord FileRecord;
     LONGLONG AllocatedSize;
-    ULONGLONG BytesToRead = sizeof(AllocatedSize);
+    LONGLONG BytesToRead = sizeof(AllocatedSize);
 
     Status = NtfsVolumeGetFileRecord(Volume, Frn, &FileRecord);
     if (!NT_SUCCESS(Status))
@@ -206,7 +206,7 @@ ULONGLONG NtfsInfoGetFileSize(PNtfsVolume Volume, ULONG Frn)
     Status = NtfsFileRecordReadAttributeData(FileRecord,
                                              $FILE_NAME,
                                              NULL,
-                                             (PUCHAR)&AllocatedSize,
+                                             &AllocatedSize,
                                              &BytesToRead,
                                              FIELD_OFFSET(FILE_NAME, AllocatedSize));
     NtfsFileRecordDestroy(FileRecord);

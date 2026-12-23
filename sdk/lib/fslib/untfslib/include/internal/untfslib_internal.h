@@ -25,9 +25,9 @@
 #define GetExtentSize(Extent) (Extent->ClusterCount * BytesPerCluster(DiskVolume))
 
 #define GetFileName(Key) \
-    ((PFILE_NAME)((Key)->Entry->IndexStream))
+    reinterpret_cast<PFILE_NAME>((Key)->Entry->IndexStream)
 #define GetVCN(NodeKey) \
-    (PULONGLONG)(NodeKey->Entry + NodeKey->Entry->EntryLength - sizeof(ULONGLONG))
+    reinterpret_cast<PULONGLONG>((NodeKey)->Entry + (NodeKey)->Entry->EntryLength - sizeof(ULONGLONG))
 
 // Hack for now so I know what maps to what
 #define GetIndexEntryVCN(IndexEntry) *GetVCN(IndexEntry)
@@ -47,11 +47,12 @@
 #define DIR_KEY_8DOT3 1
 
 #define MAX_SHORTNAME_LENGTH 12
-#define GetSubnodeVCN(Entry) (PULONGLONG)((ULONG_PTR)Entry + Entry->EntryLength - 8)
+#define GetSubnodeVCN(Entry) \
+    reinterpret_cast<PULONGLONG>(reinterpret_cast<ULONG_PTR>(Entry) + (Entry)->EntryLength - 8)
 
 // Macro to get data pointer from a resident attribute pointer.
-#define GetResidentDataPointer(Attrib) (char*)(((ULONG_PTR)Attrib) + \
-                                               (Attrib->Form.Resident.ValueOffset))
+#define GetResidentDataPointer(Attrib) \
+    reinterpret_cast<char*>(reinterpret_cast<ULONG_PTR>(Attrib) + (Attrib)->Form.Resident.ValueOffset)
 
 // Macro to free an extent list.
 #define FreeExtentList(x) while(x) { \
@@ -62,15 +63,12 @@
 
 // Macros to get values from a file reference
 #define GetSegmentNumberFromFileReference(_FileRef) \
-    (((ULONGLONG)(_FileRef).SegmentNumberHighPart << 32) | (_FileRef).SegmentNumberLowPart)
-#define GetNamePointer(x) (((char*)x) + (x->NameOffset))
+    ((static_cast<ULONGLONG>((_FileRef).SegmentNumberHighPart) << 32) | (_FileRef).SegmentNumberLowPart)
+#define GetNamePointer(x) (reinterpret_cast<char*>(x) + (x)->NameOffset)
 #define GetAttributeDataSize(Attribute1) \
     ((Attribute1)->FormCode ? (Attribute1)->Form.Nonresident.FileSize : (Attribute1)->Form.Resident.ValueLength)
 
 #define NUMBER_OF_UPCASE_ENTRIES 0x10000
-#ifndef MAXULONGLONG
-#define MAXULONGLONG ((ULONGLONG)~((ULONGLONG)0))
-#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -80,15 +78,15 @@ NtfsAssertPagedCode(VOID);
 NTSTATUS
 NtfsReadVolume(
     _In_ PNtfsDevice Device,
-    _In_ ULONGLONG Offset,
-    _In_ ULONGLONG Length,
-    _Out_writes_bytes_all_(Length) PUCHAR Buffer);
+    _In_ LONGLONG Offset,
+    _In_ LONGLONG Length,
+    _Out_writes_bytes_all_(Length) PVOID Buffer);
 NTSTATUS
 NtfsWriteVolume(
     _In_ PNtfsDevice Device,
-    _In_ ULONGLONG Offset,
-    _In_ ULONGLONG Length,
-    _In_reads_bytes_(Length) PUCHAR Buffer);
+    _In_ LONGLONG Offset,
+    _In_ LONGLONG Length,
+    _In_reads_bytes_(Length) const VOID* Buffer);
 #ifdef __cplusplus
 }
 #endif

@@ -28,11 +28,11 @@ GetFileBasicInformation(
 
     NTSTATUS Status;
     STANDARD_INFORMATION StdInfo;
-    ULONGLONG BytesToRead = FIELD_OFFSET(STANDARD_INFORMATION, OwnerId);
+    LONGLONG BytesToRead = FIELD_OFFSET(STANDARD_INFORMATION, OwnerId);
     Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
                                              $STANDARD_INFORMATION,
                                              NULL,
-                                             (PUCHAR)&StdInfo,
+                                             &StdInfo,
                                              &BytesToRead,
                                              0);
     if (!NT_SUCCESS(Status))
@@ -215,11 +215,11 @@ GetFileNetworkOpenInformation(
 
     NTSTATUS Status;
     STANDARD_INFORMATION StdInfo;
-    ULONGLONG BytesToRead = FIELD_OFFSET(STANDARD_INFORMATION, OwnerId);
+    LONGLONG BytesToRead = FIELD_OFFSET(STANDARD_INFORMATION, OwnerId);
     Status = NtfsFileRecordReadAttributeData(FileCB->FileRec,
                                              $STANDARD_INFORMATION,
                                              NULL,
-                                             (PUCHAR)&StdInfo,
+                                             &StdInfo,
                                              &BytesToRead,
                                              0);
     if (!NT_SUCCESS(Status))

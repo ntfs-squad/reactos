@@ -26,7 +26,7 @@ static inline void PrintUpCaseTable(_In_reads_bytes_(Length) PUCHAR UpCaseData,
     DbgPrint("Offset | Value\n");
     for (ULONG i = 0; i < Length; i += 2)
     {
-        DbgPrint("0x%2X   | %C\n", i, ((WCHAR)(UpCaseData[i])));
+        DbgPrint("0x%2X   | %C\n", i, static_cast<WCHAR>(UpCaseData[i]));
     }
 }
 
@@ -39,14 +39,14 @@ static inline void PrintAttrDefTable(_In_ PFileRecord AttrDef)
     NTSTATUS Status = AttrDef->GetAttribute($DATA, NULL, &DataAttr);
     if (!NT_SUCCESS(Status))
         return;
-    ULONGLONG AttrDefDataSize = DataAttr->Form.Nonresident.FileSize;
+    LONGLONG AttrDefDataSize = DataAttr->Form.Nonresident.FileSize;
     Buffer = new(NtfsNonPagedPool) UCHAR[AttrDefDataSize];
     AttrDef->ReadAttributeData(DataAttr,
                                Buffer,
                                &AttrDefDataSize,
                                0);
     ULONG MaxIndex = DataAttr->Form.Nonresident.FileSize / sizeof(AttrDefEntry);
-    TableEntry = (PAttrDefEntry)Buffer;
+    TableEntry = reinterpret_cast<PAttrDefEntry>(Buffer);
 
     DbgPrint(" Type  | Name                       | Flags | Min  | Max  \n");
     DbgPrint("==========================================================\n");

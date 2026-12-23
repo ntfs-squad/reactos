@@ -42,36 +42,36 @@ public:
     ReadAttributeData(
         _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
-        _Out_writes_bytes_(*Length) PUCHAR Buffer,
-        _Inout_ PULONGLONG Length,
-        _In_ ULONGLONG Offset = 0);
+        _Out_writes_bytes_(*Length) PVOID Buffer,
+        _Inout_ PLONGLONG Length,
+        _In_ LONGLONG Offset = 0);
     NTSTATUS
     ReadAttributeData(
         _In_ PATTRIBUTE_RECORD_HEADER Attr,
-        _Out_writes_bytes_(*Length) PUCHAR Buffer,
-        _Inout_ PULONGLONG Length,
-        _In_ ULONGLONG Offset = 0);
+        _Out_writes_bytes_(*Length) PVOID Buffer,
+        _Inout_ PLONGLONG Length,
+        _In_ LONGLONG Offset = 0);
 
     // ./write.cpp
     NTSTATUS
     WriteAttributeData(
     _In_ ATTRIBUTE_TYPE_CODE AttrType,
     _In_opt_z_ PWSTR StreamName,
-    _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _Inout_ PULONGLONG Offset);
+    _In_reads_bytes_(*Length) const VOID* Buffer,
+    _Inout_ PLONGLONG Length,
+    _Inout_ PLONGLONG Offset);
 
     NTSTATUS
     WriteAttributeData(
         _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
-        _In_reads_bytes_(*Length) PUCHAR Buffer,
-        _Inout_ PULONGLONG Length,
-        _Inout_ PULONGLONG Offset);
+        _In_reads_bytes_(*Length) const VOID* Buffer,
+        _Inout_ PLONGLONG Length,
+        _Inout_ PLONGLONG Offset);
 
     NTSTATUS
     SetAttributeDataSize(
         _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
-        _In_ ULONGLONG NewDataSize);
+        _In_ LONGLONG NewDataSize);
 
 private:
     class Directory;
@@ -97,15 +97,15 @@ private:
     NTSTATUS
     UpdateResidentData(
         _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
-        _In_reads_bytes_(*Length) PUCHAR Buffer,
-        _Inout_ PULONGLONG Length,
-        _In_ ULONGLONG Offset = 0);
+        _In_reads_bytes_(*Length) const VOID* Buffer,
+        _Inout_ PLONGLONG Length,
+        _In_ LONGLONG Offset = 0);
     NTSTATUS
     UpdateNonResidentData(
         _In_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
-        _In_reads_bytes_(*Length) PUCHAR Buffer,
-        _Inout_ PULONGLONG Length,
-        _In_ ULONGLONG Offset = 0);
+        _In_reads_bytes_(*Length) const VOID* Buffer,
+        _Inout_ PLONGLONG Length,
+        _In_ LONGLONG Offset = 0);
 };
 
 class FileRecord::Directory : public IUsaProtected

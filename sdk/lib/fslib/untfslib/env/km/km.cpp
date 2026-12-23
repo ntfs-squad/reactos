@@ -14,7 +14,7 @@
 void* __cdecl operator new(size_t Size, NTFS_POOL PoolType, ULONG Tag) noexcept
 {
     Size = (Size != 0) ? Size : 1;
-    void* Object = ExAllocatePoolWithTag((POOL_TYPE)PoolType, Size, Tag);
+    void* Object = ExAllocatePoolWithTag(static_cast<POOL_TYPE>(PoolType), Size, Tag);
 #if DBG
     if (Object)
         RtlFillMemory(Object, Size, 0xCD);
@@ -73,11 +73,11 @@ void __cdecl operator delete[](void* Object)
  */
 #if NTDDI_VERSION <= NTDDI_WS03SP4 || defined(__REACTOS__) // TODO: Get rid of this pin when ReactOS can support larger MDLs.
 #define MDL_MAX_PAYLOAD_SIZE (MAXUSHORT - sizeof(MDL))
-#define MAX_BYTES_PER_MDL ((ULONG)(PAGE_SIZE * (MDL_MAX_PAYLOAD_SIZE / sizeof(PFN_NUMBER))))
+#define MAX_BYTES_PER_MDL static_cast<ULONG>(PAGE_SIZE * (MDL_MAX_PAYLOAD_SIZE / sizeof(PFN_NUMBER)))
 #elif NTDDI_VERSION <= NTDDI_VISTASP4
-#define MAX_BYTES_PER_MDL ((ULONG)((1ULL << 31) - PAGE_SIZE))
+#define MAX_BYTES_PER_MDL static_cast<ULONG>((1ULL << 31) - PAGE_SIZE)
 #else
-#define MAX_BYTES_PER_MDL ((ULONG)((1ULL << 32) - PAGE_SIZE))
+#define MAX_BYTES_PER_MDL static_cast<ULONG>((1ULL << 32) - PAGE_SIZE)
 #endif
 
 NTSTATUS
@@ -141,16 +141,16 @@ BypassCompletion(_In_ PDEVICE_OBJECT DeviceObject,
     /* Paging reads can wait at APC_LEVEL, where completion APCs cannot run.
      * Bypass the completion APC to avoid deadlock.
      */
-    KeSetEvent((PKEVENT)Context, IO_NO_INCREMENT, FALSE);
+    KeSetEvent(static_cast<PKEVENT>(Context), IO_NO_INCREMENT, FALSE);
     return STATUS_MORE_PROCESSING_REQUIRED;
 }
 
 static NTSTATUS
 AccessVolumeAligned(_In_ ULONG MajorFunction,
                     _In_ PNtfsDevice Device,
-                    _In_ ULONGLONG Offset,
-                    _In_ ULONGLONG Length,
-                    _Inout_ PUCHAR Buffer)
+                    _In_ LONGLONG Offset,
+                    _In_ LONGLONG Length,
+                    _Inout_ PVOID Buffer)
 {
     PAGED_CODE();
     ASSERT(Offset % Device->BytesPerSector == 0); /* Offset is sector aligned */
@@ -158,13 +158,14 @@ AccessVolumeAligned(_In_ ULONG MajorFunction,
     ASSERT(BYTE_OFFSET(Buffer) == 0);     /* Buffer is page aligned */
     ASSERT(MajorFunction == IRP_MJ_READ || MajorFunction == IRP_MJ_WRITE);
     PDEVICE_OBJECT DeviceObject = reinterpret_cast<PDEVICE_OBJECT>(Device->Internal);
+    PUCHAR CurrentBuffer = static_cast<PUCHAR>(Buffer);
 
     while (Length)
     {
         KEVENT Event;
         IO_STATUS_BLOCK Iosb;
         LARGE_INTEGER ByteOffset;
-        ULONG RequestedLength = min(Length, MAX_BYTES_PER_MDL);
+        ULONG RequestedLength = static_cast<ULONG>(min(Length, MAX_BYTES_PER_MDL));
         NTSTATUS Status;
         ULONG Information;
         PIRP Irp;
@@ -174,7 +175,7 @@ AccessVolumeAligned(_In_ ULONG MajorFunction,
 
         Irp = IoBuildAsynchronousFsdRequest(MajorFunction,
                                             DeviceObject,
-                                            Buffer,
+                                            CurrentBuffer,
                                             RequestedLength,
                                             &ByteOffset,
                                             &Iosb);
@@ -205,7 +206,7 @@ AccessVolumeAligned(_In_ ULONG MajorFunction,
          * Copy the IRP system buffer into our buffer before freeing the IRP.
          */
         if ((Irp->Flags & IRP_BUFFERED_IO) && (Irp->Flags & IRP_INPUT_OPERATION))
-            RtlCopyMemory(Buffer, Irp->AssociatedIrp.SystemBuffer, Information);
+            RtlCopyMemory(CurrentBuffer, Irp->AssociatedIrp.SystemBuffer, Information);
 
 Cleanup:
         // Free IRP buffer, MDLs, and the IRP
@@ -224,7 +225,7 @@ Cleanup:
             return Status;
 
         Offset += RequestedLength;
-        Buffer += RequestedLength;
+        CurrentBuffer += RequestedLength;
         Length -= RequestedLength;
     }
 
@@ -234,13 +235,13 @@ Cleanup:
 static NTSTATUS
 AccessVolume(_In_ ULONG MajorFunction,
              _In_ PNtfsDevice Device,
-             _In_ ULONGLONG Offset,
-             _In_ ULONGLONG Length,
-             _Inout_ PUCHAR Buffer)
+             _In_ LONGLONG Offset,
+             _In_ LONGLONG Length,
+             _Inout_ PVOID Buffer)
 {
     NTSTATUS Status;
     PUCHAR TemporaryBuffer;
-    ULONGLONG AlignedOffset, AlignedLength;
+    LONGLONG AlignedOffset, AlignedLength;
     const ULONG BytesPerSector = Device->BytesPerSector;
     ASSERT(MajorFunction == IRP_MJ_READ || MajorFunction == IRP_MJ_WRITE);
 
@@ -248,8 +249,8 @@ AccessVolume(_In_ ULONG MajorFunction,
         return STATUS_SUCCESS;
 
     AlignedOffset = Offset - (Offset % BytesPerSector);
-    AlignedLength = ALIGN_UP_BY((ULONGLONG)(Offset % BytesPerSector) + Length,
-                                BytesPerSector);
+    AlignedLength = static_cast<LONGLONG>(
+        ALIGN_UP_BY(static_cast<ULONGLONG>(Offset % BytesPerSector) + Length, BytesPerSector));
 
     // Optimization: if the read/write is already page and sector aligned, do it directly.
     if (AlignedOffset == Offset
@@ -266,10 +267,10 @@ AccessVolume(_In_ ULONG MajorFunction,
     /* Allocations of at least PAGE_SIZE are page-aligned.
      * Ensure the temporary buffer is page aligned by allocating at least a page.
      */
-    TemporaryBuffer = (PUCHAR)ExAllocatePoolWithTag(NonPagedPool,
-                                                    max((SIZE_T)AlignedLength,
-                                                        (SIZE_T)PAGE_SIZE),
-                                                    TAG_NTFS);
+    TemporaryBuffer = static_cast<PUCHAR>(ExAllocatePoolWithTag(NonPagedPool,
+                                                               max(static_cast<SIZE_T>(AlignedLength),
+                                                                   static_cast<SIZE_T>(PAGE_SIZE)),
+                                                               TAG_NTFS));
     if (!TemporaryBuffer)
         return STATUS_INSUFFICIENT_RESOURCES;
 
@@ -296,14 +297,14 @@ Complete:
     {
         RtlCopyMemory(Buffer,
                       TemporaryBuffer + (Offset % BytesPerSector),
-                      Length);
+                      static_cast<SIZE_T>(Length));
     }
 
     else /* MajorFunction == IRP_MJ_WRITE */
     {
         RtlCopyMemory(TemporaryBuffer + (Offset % BytesPerSector),
                       Buffer,
-                      Length);
+                      static_cast<SIZE_T>(Length));
 
         Status = AccessVolumeAligned(MajorFunction,
                                      Device,
@@ -329,20 +330,20 @@ NtfsAssertPagedCode(VOID)
 
 NTSTATUS
 NtfsReadVolume(_In_    PNtfsDevice Device,
-               _In_    ULONGLONG Offset,
-               _In_    ULONGLONG Length,
-               _Out_writes_bytes_all_(Length) PUCHAR Buffer)
+               _In_    LONGLONG Offset,
+               _In_    LONGLONG Length,
+               _Out_writes_bytes_all_(Length) PVOID Buffer)
 {
     return AccessVolume(IRP_MJ_READ, Device, Offset, Length, Buffer);
 }
 
 NTSTATUS
 NtfsWriteVolume(_In_    PNtfsDevice Device,
-                _In_    ULONGLONG Offset,
-                _In_    ULONGLONG Length,
-                _In_reads_bytes_(Length) PUCHAR Buffer)
+                _In_    LONGLONG Offset,
+                _In_    LONGLONG Length,
+                _In_reads_bytes_(Length) const VOID* Buffer)
 {
-    return AccessVolume(IRP_MJ_WRITE, Device, Offset, Length, Buffer);
+    return AccessVolume(IRP_MJ_WRITE, Device, Offset, Length, const_cast<PVOID>(Buffer));
 }
 
 BOOLEAN

@@ -37,7 +37,7 @@ NtfsProbePartition(
     }
 
     // Get partition boot sector
-    Status = NtfsReadVolume(Device, 0, sizeof(PartitionBootSector), (PUCHAR)&PartitionBootSector);
+    Status = NtfsReadVolume(Device, 0, sizeof(PartitionBootSector), &PartitionBootSector);
     if (!NT_SUCCESS(Status))
         return Status;
 
@@ -104,7 +104,7 @@ NtfsProbePartition(
             delete VolumeObject;
             return Status;
         }
-        *VolumeOut = (PNtfsVolume)VolumeObject;
+        *VolumeOut = reinterpret_cast<PNtfsVolume>(VolumeObject);
     }
 
     if (BootSectorOut)
@@ -181,7 +181,7 @@ Volume::Initialize(
         return Status;
 
     // Get version information
-    VolumeInfo = (PVOLUME_INFORMATION)GetResidentDataPointer(VolumeInfoAttribute);
+    VolumeInfo = reinterpret_cast<PVOLUME_INFORMATION>(GetResidentDataPointer(VolumeInfoAttribute));
     Version.MajorVersion = VolumeInfo->MajorVersion;
     Version.MinorVersion = VolumeInfo->MinorVersion;
     DPRINT1("NTFS Version %ld.%ld\n", Version.MajorVersion, Version.MinorVersion);
@@ -275,18 +275,18 @@ Volume::WriteFileRecord(
 
 NTSTATUS
 Volume::ReadVolume(
-    _In_    ULONGLONG Offset,
-    _In_    ULONGLONG Length,
-    _Out_writes_bytes_all_(Length) PUCHAR Buffer)
+    _In_    LONGLONG Offset,
+    _In_    LONGLONG Length,
+    _Out_writes_bytes_all_(Length) PVOID Buffer)
 {
     return NtfsReadVolume(&Device, Offset, Length, Buffer);
 }
 
 NTSTATUS
 Volume::WriteVolume(
-    _In_    ULONGLONG Offset,
-    _In_    ULONGLONG Length,
-    _In_reads_bytes_(Length) PUCHAR Buffer)
+    _In_    LONGLONG Offset,
+    _In_    LONGLONG Length,
+    _In_reads_bytes_(Length) const VOID* Buffer)
 {
     if (Configuration.IsReadOnly)
         return STATUS_MEDIA_WRITE_PROTECTED;

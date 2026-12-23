@@ -28,7 +28,7 @@ Volume::LogFileService::InitializeLFS()
 {
     NTSTATUS Status;
     PATTRIBUTE_RECORD_HEADER FileDataAttr;
-    ULONGLONG LogFileSize;
+    LONGLONG LogFileSize;
 
     // We don't need to initialize Lfs if the volume is readonly.
     ASSERT(!DiskVolume->Configuration.IsReadOnly);
@@ -58,8 +58,8 @@ Volume::LogFileService::InitializeLFS()
         goto Done;
 
     // Set the restart page pointers.
-    RestartPage1 = (PLfsRestartPage)(LogFileData);
-    RestartPage2 = (PLfsRestartPage)(LogFileData + RESTART_PAGE_2_OFFSET);
+    RestartPage1 = reinterpret_cast<PLfsRestartPage>(LogFileData);
+    RestartPage2 = reinterpret_cast<PLfsRestartPage>(LogFileData + RESTART_PAGE_2_OFFSET);
 
     // TODO: Pick a best restart page based on corruption and recency.
     ClientVersion.MajorVersion = RestartPage1->MajorVersion;

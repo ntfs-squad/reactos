@@ -51,9 +51,9 @@ ULONGLONG
 NtfsVolumeGetSize(
     _In_ PNtfsVolume DiskVolume)
 {
-    return (ULONGLONG)NtfsVolumeGetBytesPerSector(DiskVolume) *
-           (ULONGLONG)NtfsVolumeGetSectorsPerCluster(DiskVolume) *
-           (ULONGLONG)NtfsVolumeGetClustersInVolume(DiskVolume);
+    return static_cast<ULONGLONG>(NtfsVolumeGetBytesPerSector(DiskVolume)) *
+           static_cast<ULONGLONG>(NtfsVolumeGetSectorsPerCluster(DiskVolume)) *
+           static_cast<ULONGLONG>(NtfsVolumeGetClustersInVolume(DiskVolume));
 }
 
 NTSTATUS

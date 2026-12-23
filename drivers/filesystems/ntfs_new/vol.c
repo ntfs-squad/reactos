@@ -35,11 +35,11 @@ NtfsGetVolumeInformation(
         goto Done;
 
     LARGE_INTEGER CreationTime;
-    ULONGLONG BytesToRead = sizeof(CreationTime);
+    LONGLONG BytesToRead = sizeof(CreationTime);
     Status = NtfsFileRecordReadAttributeData(VolumeFile,
                                              $STANDARD_INFORMATION,
                                              NULL,
-                                             (PUCHAR)&CreationTime,
+                                             &CreationTime,
                                              &BytesToRead,
                                              FIELD_OFFSET(STANDARD_INFORMATION, CreationTime));
     if (NT_SUCCESS(Status) && BytesToRead == 0)

@@ -163,8 +163,9 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
         return Status;
     }
 
-    ULONGLONG MFTWriteSize = FileRecordSize;
-    ULONGLONG MFTOffset = (((ULONGLONG)File->Header->UpdateSequenceArray.FileRecordNumber) * FileRecordSize);
+    LONGLONG MFTWriteSize = FileRecordSize;
+    LONGLONG MFTOffset = static_cast<LONGLONG>(
+        FileRecordOffset(static_cast<ULONGLONG>(File->Header->UpdateSequenceArray.FileRecordNumber)));
     // Write file record to $MFT.
     Status = MFTFile->WriteAttributeData($DATA,
                                          NULL,
@@ -182,7 +183,7 @@ Volume::MasterFileTable::WriteFileRecordToMFT(
     if (IsFileRecordInMFTMirr(File->Header->UpdateSequenceArray.FileRecordNumber))
     {
         // Write file record to $MFTMirr.
-        ULONGLONG MFTMirrWriteSize = FileRecordSize;
+        LONGLONG MFTMirrWriteSize = FileRecordSize;
         Status = MFTMirrFile->WriteAttributeData($DATA,
                                                  NULL,
                                                  File->Data,
@@ -216,12 +217,12 @@ Volume::MasterFileTable::IsFileRecordNumberInUse(
     NTSTATUS Status;
     UCHAR BitmapSection;
 
-    ULONGLONG Size = 1;
+    LONGLONG Size = 1;
     Status = MFTFile->ReadAttributeData($BITMAP,
                                         NULL,
                                         &BitmapSection,
                                         &Size,
-                                        FileRecordNumber >> 3);
+                                        static_cast<LONGLONG>(FileRecordNumber >> 3));
     if(!NT_SUCCESS(Status))
         return Status;
 

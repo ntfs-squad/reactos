@@ -31,7 +31,7 @@ FileRecord::Initialize()
     if (!Data)
         return STATUS_INSUFFICIENT_RESOURCES;
 
-    Header = (PFILE_RECORD_SEGMENT_HEADER)Data;
+    Header = reinterpret_cast<PFILE_RECORD_SEGMENT_HEADER>(Data);
     return STATUS_SUCCESS;
 }
 

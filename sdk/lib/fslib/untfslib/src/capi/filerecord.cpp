@@ -49,9 +49,9 @@ NtfsFileRecordReadAttributeData(
     _In_ PNtfsFileRecord Fr,
     _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Out_writes_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _In_ ULONGLONG Offset)
+    _Out_writes_bytes_(*Length) PVOID Buffer,
+    _Inout_ PLONGLONG Length,
+    _In_ LONGLONG Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->ReadAttributeData(Type, Name, Buffer, Length, Offset);
 }
@@ -60,9 +60,9 @@ NTSTATUS
 NtfsFileRecordReadAttributeDataFromAttribute(
     _In_ PNtfsFileRecord Fr,
     _In_ PATTRIBUTE_RECORD_HEADER Attr,
-    _Out_writes_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _In_ ULONGLONG Offset)
+    _Out_writes_bytes_(*Length) PVOID Buffer,
+    _Inout_ PLONGLONG Length,
+    _In_ LONGLONG Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->ReadAttributeData(Attr, Buffer, Length, Offset);
 }
@@ -72,9 +72,9 @@ NtfsFileRecordWriteAttributeData(
     _In_ PNtfsFileRecord Fr,
     _In_ ATTRIBUTE_TYPE_CODE AttrType,
     _In_opt_z_ PWSTR StreamName,
-    _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _Inout_ PULONGLONG Offset)
+    _In_reads_bytes_(*Length) const VOID* Buffer,
+    _Inout_ PLONGLONG Length,
+    _Inout_ PLONGLONG Offset)
 {
     return reinterpret_cast<PFileRecord>(Fr)->WriteAttributeData(AttrType, StreamName, Buffer, Length, Offset);
 }

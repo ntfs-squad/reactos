@@ -34,7 +34,7 @@ Volume::MasterFileTable::ReadFileRecord(
         // $MFT is file record 0, $MFTMirr is file record 1, skip one file for $MFTMirr.
         if (FileRecordNumber == $MFTMirr)
             DiskOffset += FileRecordSize;
-        Status = DiskVolume->ReadVolume(DiskOffset, FileRecordSize, (*File)->Data);
+        Status = DiskVolume->ReadVolume(static_cast<LONGLONG>(DiskOffset), FileRecordSize, (*File)->Data);
         if (!NT_SUCCESS(Status))
             goto Done;
         goto VerifyFile;
@@ -44,14 +44,14 @@ Volume::MasterFileTable::ReadFileRecord(
      * and the file is in $MFTMirr, the MFTMirr file.
      */
     {
-        ULONGLONG BytesRemaining = FileRecordSize;
+        LONGLONG BytesRemaining = FileRecordSize;
         PFileRecord ChosenMftFile = MftMirrorPass ? MFTMirrFile : MFTFile;
         if (ChosenMftFile)
             Status = ChosenMftFile->ReadAttributeData($DATA,
                                                       NULL,
                                                       (*File)->Data,
                                                       &BytesRemaining,
-                                                      FileRecordOffset(FileRecordNumber));
+                                                      static_cast<LONGLONG>(FileRecordOffset(FileRecordNumber)));
         else
             Status = STATUS_FILE_CORRUPT_ERROR;
         if (BytesRemaining && NT_SUCCESS(Status))

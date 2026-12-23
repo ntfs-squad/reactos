@@ -17,7 +17,7 @@ Volume::GetAttributeTypeFromName(
     PFileRecord AttrDefFile;
     PATTRIBUTE_RECORD_HEADER DataAttr;
     PAttrDefEntry TableEntry;
-    ULONGLONG AttrDefDataSize;
+    LONGLONG AttrDefDataSize;
     ULONG MaxIndex, NameCompareLength;
     PUCHAR Buffer = nullptr;
 
@@ -50,7 +50,7 @@ Volume::GetAttributeTypeFromName(
                                    0);
     AttrDefDataSize = DataAttr->Form.Nonresident.FileSize - AttrDefDataSize;
     MaxIndex = AttrDefDataSize / sizeof(AttrDefEntry);
-    TableEntry = (PAttrDefEntry)Buffer;
+    TableEntry = reinterpret_cast<PAttrDefEntry>(Buffer);
     NameCompareLength = wcslen(AttributeTypeName) * sizeof(WCHAR);
 
     for (ULONG i = 0; i < MaxIndex; i++)

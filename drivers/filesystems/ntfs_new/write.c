@@ -24,7 +24,7 @@ NtfsFsdWrite(
     NTSTATUS Status;
     ULONG Information = 0;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
-    PUCHAR Buffer = (PUCHAR)(GetBuffer(Irp));
+    const VOID* Buffer = GetBuffer(Irp);
     LARGE_INTEGER RequestedOffset = IrpSp->Parameters.Write.ByteOffset;
     ULONG RequestedLength = IrpSp->Parameters.Write.Length;
     PFILE_OBJECT FileObject = IrpSp->FileObject;
@@ -46,12 +46,12 @@ NtfsFsdWrite(
     PNtfsFileRecord FileRec = FileCB->FileRec;
     ATTRIBUTE_TYPE_CODE RequestedType = FileCB->RequestedType;
     PWSTR RequestedStream = FileCB->RequestedStream;
-    ULONGLONG Length = RequestedLength;
-    ULONGLONG Offset = RequestedOffset.QuadPart;
+    LONGLONG Length = RequestedLength;
+    LONGLONG Offset = RequestedOffset.QuadPart;
 
     // Set the offset to end of file if FILE_APPEND_DATA is set
-    if (FileCB->DesiredAccess == FILE_APPEND_DATA || RequestedOffset.QuadPart == -1)
-        Offset = MAXULONGLONG;
+    if (FileCB->DesiredAccess == FILE_APPEND_DATA)
+        Offset = -1;
 
     ExEnterCriticalRegionAndAcquireResourceExclusive(&VolumeCB->WriteResource); {
     Status = VerifyVolumeContextBlock(VolumeCB);

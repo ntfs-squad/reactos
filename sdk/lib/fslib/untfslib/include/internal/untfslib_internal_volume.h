@@ -126,9 +126,9 @@ public:
      */
     NTSTATUS
     ReadVolume(
-        _In_ ULONGLONG Offset,
-        _In_ ULONGLONG Length,
-        _Out_writes_bytes_all_(Length) PUCHAR Buffer);
+        _In_ LONGLONG Offset,
+        _In_ LONGLONG Length,
+        _Out_writes_bytes_all_(Length) PVOID Buffer);
 
     /**
      * Writes a specified number of bytes to the volume at a given offset. The
@@ -148,9 +148,9 @@ public:
      */
     NTSTATUS
     WriteVolume(
-        _In_ ULONGLONG Offset,
-        _In_ ULONGLONG Length,
-        _In_reads_bytes_(Length) PUCHAR Buffer);
+        _In_ LONGLONG Offset,
+        _In_ LONGLONG Length,
+        _In_reads_bytes_(Length) const VOID* Buffer);
     NTSTATUS
     Initialize(
         _In_ const BOOT_SECTOR* PartitionBootSector,

@@ -5,7 +5,7 @@
 
 #define ASSERT_FIELD_OFFSET_AND_LENGTH(_Struct, _Field, _Offset, _Length) \
     C_ASSERT(offsetof(_Struct, _Field) == _Offset);                       \
-    C_ASSERT(sizeof(((_Struct *)0)->_Field) == _Length)
+    C_ASSERT(RTL_FIELD_SIZE(_Struct, _Field) == _Length)
 
 #include "ntfsattribdef.h"
 
@@ -233,26 +233,26 @@ NtfsFileRecordReadAttributeData(
     _In_ NtfsFileRecord* FileRecord,
     _In_ ATTRIBUTE_TYPE_CODE Type,
     _In_opt_z_ PWSTR Name,
-    _Out_writes_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _In_ ULONGLONG Offset);
+    _Out_writes_bytes_(*Length) PVOID Buffer,
+    _Inout_ PLONGLONG Length,
+    _In_ LONGLONG Offset);
 
 NTSTATUS
 NtfsFileRecordReadAttributeDataFromAttribute(
     _In_ NtfsFileRecord* FileRecord,
     _In_ PATTRIBUTE_RECORD_HEADER Attr,
-    _Out_writes_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _In_ ULONGLONG Offset);
+    _Out_writes_bytes_(*Length) PVOID Buffer,
+    _Inout_ PLONGLONG Length,
+    _In_ LONGLONG Offset);
 
 NTSTATUS
 NtfsFileRecordWriteAttributeData(
     _In_ NtfsFileRecord* FileRecord,
     _In_ ATTRIBUTE_TYPE_CODE AttrType,
     _In_opt_z_ PWSTR StreamName,
-    _In_reads_bytes_(*Length) PUCHAR Buffer,
-    _Inout_ PULONGLONG Length,
-    _Inout_ PULONGLONG Offset);
+    _In_reads_bytes_(*Length) const VOID* Buffer,
+    _Inout_ PLONGLONG Length,
+    _Inout_ PLONGLONG Offset);
 
 /* Format functions */
 // NTSTATUS
