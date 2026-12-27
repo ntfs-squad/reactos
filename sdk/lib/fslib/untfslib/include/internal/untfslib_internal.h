@@ -13,16 +13,12 @@
     (!!((_File)->Header->Flags & _Flag))
 #define IsFileRecordInMFTMirr(FileRecordNumber) \
     ((FileRecordNumber) < max(4u, BytesPerCluster(DiskVolume) / FileRecordSize))
-#define LONGLONG_SIGN_EXTEND(Number, Bytes) \
-    (Number << ((sizeof(LONGLONG) - Bytes) * 8)) >> ((sizeof(LONGLONG) - Bytes) * 8)
 #define BytesPerIndexRecord(DiskVolume) \
     (BytesPerCluster(DiskVolume) * DiskVolume->ClustersPerIndexRecord)
 
 #define MFTDiskOffset (MFTLCN * BytesPerCluster(DiskVolume))
 #define MFTMirrDiskOffset (MFTMirrLCN * BytesPerCluster(DiskVolume))
 #define FileRecordOffset(FileRecordNumber) (FileRecordNumber * FileRecordSize)
-#define GetOffset(LCN) (LCN * BytesPerCluster(DiskVolume))
-#define GetExtentSize(Extent) (Extent->ClusterCount * BytesPerCluster(DiskVolume))
 
 #define GetFileName(Key) \
     reinterpret_cast<PFILE_NAME>((Key)->Entry->IndexStream)
@@ -54,12 +50,8 @@
 #define GetResidentDataPointer(Attrib) \
     reinterpret_cast<char*>(reinterpret_cast<ULONG_PTR>(Attrib) + (Attrib)->Form.Resident.ValueOffset)
 
-// Macro to free an extent list.
-#define FreeExtentList(x) while(x) { \
-    PNTFS_EXTENT tmp = x->NextExtent;    \
-    delete x;                     \
-    x = tmp;                      \
-}
+#define GetMappingPairs(Attrib) \
+    reinterpret_cast<PNTFS_MAPPING_PAIR>(reinterpret_cast<PUCHAR>(Attrib) + (Attrib)->Form.Nonresident.MappingPairsOffset)
 
 // Macros to get values from a file reference
 #define GetSegmentNumberFromFileReference(_FileRef) \
@@ -102,9 +94,6 @@ NtfsWriteVolume(
 #endif
 #ifndef TAG_FILE_RECORD
 #define TAG_FILE_RECORD 'FREC'
-#endif
-#ifndef TAG_DATA_RUN
-#define TAG_DATA_RUN 'DTRN'
 #endif
 #ifndef TAG_LOG_FILE_SERVICE
 #define TAG_LOG_FILE_SERVICE 'LgFS'

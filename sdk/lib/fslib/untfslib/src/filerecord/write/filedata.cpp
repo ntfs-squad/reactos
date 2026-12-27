@@ -99,44 +99,44 @@ FileRecord::UpdateNonResidentData(
         || *Length > WritableSize - Offset)
         return STATUS_NOT_IMPLEMENTED;
 
-    PNTFS_EXTENT Head;
-    NTSTATUS Status = GetNonresidentExtents(TargetAttribute, &Head);
-    if (!NT_SUCCESS(Status))
-        return Status;
-
-    const ULONG ClusterSize = BytesPerCluster(DiskVolume);
-    const UCHAR* Source = static_cast<const UCHAR*>(Buffer);
+    PNTFS_MAPPING_PAIR MappingPair = GetMappingPairs(TargetAttribute);
+    const LONGLONG ClusterSize = BytesPerCluster(DiskVolume);
     if (TargetAttribute->Form.Nonresident.HighestVcn != AllocatedSize / ClusterSize - 1)
     {
         // TODO: Look into other attributes for more of the stream's entire allocation.
-        Status = STATUS_NOT_IMPLEMENTED;
-        goto Done;
+        return STATUS_NOT_IMPLEMENTED;
     }
 
-    for (PNTFS_EXTENT Extent = Head; Extent && *Length != 0; Extent = Extent->NextExtent)
+    LCN CurrentLcn = 0;
+    const UCHAR* Source = static_cast<const UCHAR*>(Buffer);
+    while (*Length != 0)
     {
-        const ULONGLONG ExtentSize = GetExtentSize(Extent);
-        if (static_cast<ULONGLONG>(Offset) >= ExtentSize)
+        LONGLONG ClusterCount;
+        const BOOLEAN IsSparseExtent = MappingPair->LcnDeltaSize == 0;
+        NTSTATUS Status = ReadNextMappingPair(&MappingPair, &CurrentLcn, &ClusterCount);
+        if (Status == STATUS_NO_MORE_ENTRIES)
+            return STATUS_FILE_CORRUPT_ERROR;
+        if (!NT_SUCCESS(Status))
+            return Status;
+
+        const LONGLONG ExtentSize = ClusterCount * ClusterSize;
+        if (Offset >= ExtentSize)
         {
-            Offset -= static_cast<LONGLONG>(ExtentSize);
+            Offset -= ExtentSize;
             continue;
         }
 
-        const LONGLONG BytesToWrite = static_cast<LONGLONG>(min(static_cast<ULONGLONG>(*Length),
-                                                               ExtentSize - Offset));
-        const ULONGLONG DiskOffset = static_cast<ULONGLONG>(Extent->LogicalClusterNumber) * ClusterSize + Offset;
-        Status = DiskVolume->WriteVolume(static_cast<LONGLONG>(DiskOffset), BytesToWrite, Source);
+        if (IsSparseExtent)
+            return STATUS_NOT_IMPLEMENTED;
+        const LONGLONG BytesToWrite = min(*Length, ExtentSize - Offset);
+        const LONGLONG DiskOffset = CurrentLcn * ClusterSize + Offset;
+        Status = DiskVolume->WriteVolume(DiskOffset, BytesToWrite, Source);
         if (!NT_SUCCESS(Status))
-            break;
+            return Status;
 
         Source += BytesToWrite;
         *Length -= BytesToWrite;
         Offset = 0;
     }
-    if (NT_SUCCESS(Status) && *Length != 0)
-        Status = STATUS_FILE_CORRUPT_ERROR;
-
-Done:
-    FreeExtentList(Head);
-    return Status;
+    return STATUS_SUCCESS;
 }

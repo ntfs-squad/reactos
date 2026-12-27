@@ -30,19 +30,20 @@ FileRecord::ReadAttributeData(
     _Inout_ PLONGLONG Length,
     _In_    LONGLONG Offset)
 {
+    const LONGLONG DataLength = GetAttributeDataSize(Attr);
     ASSERT(Buffer);
     ASSERT(Attr);
 
     if (*Length < 0 || Offset < 0)
         return STATUS_INVALID_PARAMETER;
-    if (*Length == 0)
-        return STATUS_SUCCESS;
-
-    const LONGLONG DataLength = GetAttributeDataSize(Attr);
     if (DataLength < 0)
         return STATUS_FILE_CORRUPT_ERROR;
     if (Offset >= DataLength)
         return STATUS_END_OF_FILE;
+    if (*Length == 0)
+        return STATUS_SUCCESS;
+    if (Attr->Flags & ATTRIBUTE_FLAG_COMPRESSION_MASK)
+        return STATUS_NOT_IMPLEMENTED;
 
     if (!(Attr->FormCode))
     {
@@ -54,38 +55,46 @@ FileRecord::ReadAttributeData(
         return STATUS_SUCCESS;
     }
 
-    PNTFS_EXTENT Head;
-    NTSTATUS Status = GetNonresidentExtents(Attr, &Head);
-    if (!NT_SUCCESS(Status))
-        return Status;
-
+    PNTFS_MAPPING_PAIR MappingPair = GetMappingPairs(Attr);
+    const LONGLONG ClusterSize = BytesPerCluster(DiskVolume);
     LONGLONG BytesToRead = min(*Length, DataLength - Offset);
     LONGLONG ExtentOffset = Offset;
+    LCN CurrentLcn = 0;
     PUCHAR Destination = static_cast<PUCHAR>(Buffer);
-    for (PNTFS_EXTENT Extent = Head; Extent && BytesToRead != 0; Extent = Extent->NextExtent)
+    while (BytesToRead != 0)
     {
-        const ULONGLONG ExtentSize = GetExtentSize(Extent);
-        if (static_cast<ULONGLONG>(ExtentOffset) >= ExtentSize)
+        LONGLONG ClusterCount;
+        const BOOLEAN IsSparseExtent = MappingPair->LcnDeltaSize == 0;
+        NTSTATUS Status = ReadNextMappingPair(&MappingPair, &CurrentLcn, &ClusterCount);
+        if (Status == STATUS_NO_MORE_ENTRIES)
+            return STATUS_FILE_CORRUPT_ERROR;
+        if (!NT_SUCCESS(Status))
+            return Status;
+
+        const LONGLONG ExtentSize = ClusterCount * ClusterSize;
+        if (ExtentOffset >= ExtentSize)
         {
-            ExtentOffset -= static_cast<LONGLONG>(ExtentSize);
+            ExtentOffset -= ExtentSize;
             continue;
         }
 
-        const LONGLONG ChunkSize = static_cast<LONGLONG>(min(static_cast<ULONGLONG>(BytesToRead),
-                                                            ExtentSize - ExtentOffset));
-        const ULONGLONG DiskOffset = GetOffset(static_cast<ULONGLONG>(Extent->LogicalClusterNumber)) + ExtentOffset;
-        Status = DiskVolume->ReadVolume(static_cast<LONGLONG>(DiskOffset), ChunkSize, Destination);
-        if (!NT_SUCCESS(Status))
-            break;
+        const LONGLONG ChunkSize = min(BytesToRead, ExtentSize - ExtentOffset);
+        if (IsSparseExtent)
+        {
+            RtlZeroMemory(Destination, static_cast<SIZE_T>(ChunkSize));
+        }
+        else
+        {
+            const LONGLONG DiskOffset = CurrentLcn * ClusterSize + ExtentOffset;
+            Status = DiskVolume->ReadVolume(DiskOffset, ChunkSize, Destination);
+            if (!NT_SUCCESS(Status))
+                return Status;
+        }
 
         Destination += ChunkSize;
         *Length -= ChunkSize;
         BytesToRead -= ChunkSize;
         ExtentOffset = 0;
     }
-    if (NT_SUCCESS(Status) && BytesToRead != 0)
-        Status = STATUS_FILE_CORRUPT_ERROR;
-
-    FreeExtentList(Head);
-    return Status;
+    return STATUS_SUCCESS;
 }

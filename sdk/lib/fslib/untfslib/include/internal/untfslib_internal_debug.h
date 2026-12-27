@@ -129,9 +129,9 @@ static inline void PrintIndexRootEx(_In_ PINDEX_ROOT IndexRootData)
     DbgPrint("Clusters per Index Record: %ld\n", IndexRootData->ClusPerIndexRec);
 }
 
+#define PrintFlag(Item, Flag, FlagName) if(Item & Flag) DbgPrint("    %s\n", FlagName)
 static inline void PrintFileCreateOptions(_In_ UINT8 Disposition, _In_ ULONG CreateOptions)
 {
-#define PrintFlag(Item, Flag, FlagName) if(Item & Flag) DbgPrint("    %s\n", FlagName)
     switch (Disposition)
     {
     case FILE_SUPERSEDE:
@@ -175,8 +175,8 @@ static inline void PrintFileCreateOptions(_In_ UINT8 Disposition, _In_ ULONG Cre
     PrintFlag(CreateOptions, FILE_OPEN_FOR_BACKUP_INTENT, "FILE_OPEN_FOR_BACKUP_INTENT");
     // PrintFlag(CreateOptions, FILE_OPEN_REQUIRING_OPLOCK, "FILE_OPEN_REQUIRING_OPLOCK");
     PrintFlag(CreateOptions, FILE_RESERVE_OPFILTER, "FILE_RESERVE_OPFILTER");
-#undef PrintFlag
 }
+#undef PrintFlag
 
 static void PrintBTreeNode(_In_ PBTreeNode Node, _In_ ULONG Depth);
 

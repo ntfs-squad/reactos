@@ -8,14 +8,40 @@
 
 #include "untfslib_internal.h"
 
+#define IsDeltaNegative(Bytes, Size) ((Size) != 0 && ((Bytes)[(Size) - 1] & 0x80))
+static
+NTSTATUS
+ReadMappingPair(
+    _In_ const NTFS_MAPPING_PAIR* Pair,
+    _Out_ PLONGLONG ClusterCount,
+    _Out_ PLONGLONG LcnDelta)
+{
+    const UCHAR VcnDeltaSize = Pair->VcnDeltaSize;
+    const UCHAR LcnDeltaSize = Pair->LcnDeltaSize;
+    const UCHAR* VcnBytes = Pair->Deltas;
+    const UCHAR* LcnBytes = Pair->Deltas + VcnDeltaSize;
+
+    if (!VcnDeltaSize)
+        return STATUS_NO_MORE_ENTRIES;
+    if (IsDeltaNegative(VcnBytes, VcnDeltaSize))
+        return STATUS_FILE_CORRUPT_ERROR;
+    *ClusterCount = 0;
+    RtlCopyMemory(ClusterCount, VcnBytes, VcnDeltaSize);
+
+    *LcnDelta = IsDeltaNegative(LcnBytes, LcnDeltaSize) ? -1 : 0;
+    RtlCopyMemory(LcnDelta, LcnBytes, LcnDeltaSize);
+
+    return STATUS_SUCCESS;
+}
+#undef IsDeltaNegative
 
 /* Find Attribute Functions */
+#define NTFS_ATTRIBUTE_ALIGNMENT 8
 NTSTATUS
 FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
                          _In_opt_z_ PCWSTR Name,
                          _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute)
 {
-#define NTFS_ATTRIBUTE_ALIGNMENT 8
     *TargetAttribute = nullptr;
 
     if (!Header || !Data)
@@ -95,6 +121,57 @@ FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
         {
             return STATUS_FILE_CORRUPT_ERROR;
         }
+
+        /* Extent validation */
+        const VCN LowestVcn = TestAttr->Form.Nonresident.LowestVcn;
+        const VCN HighestVcn = TestAttr->Form.Nonresident.HighestVcn;
+        const BOOLEAN EmptyExtentList = LowestVcn == 0 && HighestVcn == -1;
+        if (LowestVcn < 0 || (HighestVcn < LowestVcn && !EmptyExtentList))
+            return STATUS_FILE_CORRUPT_ERROR;
+
+        ULONGLONG RemainingClusters = static_cast<ULONGLONG>(HighestVcn - LowestVcn) + 1;
+        const UCHAR* Attribute = reinterpret_cast<const UCHAR*>(TestAttr);
+        const UCHAR* MappingPairs = reinterpret_cast<const UCHAR*>(GetMappingPairs(TestAttr));
+        const UCHAR* End = Attribute + TestAttr->RecordLength;
+        const ULONGLONG VolumeClusters = DiskVolume->ClustersInVolume;
+        LCN CurrentLcn = 0;
+        while (MappingPairs < End)
+        {
+            const NTFS_MAPPING_PAIR* Pair = reinterpret_cast<const NTFS_MAPPING_PAIR*>(MappingPairs);
+            const UCHAR LengthSize = Pair->VcnDeltaSize;
+            const UCHAR OffsetSize = Pair->LcnDeltaSize;
+            if (LengthSize == 0 && OffsetSize == 0)
+                break;
+
+            const UCHAR* Deltas = Pair->Deltas;
+            if (LengthSize == 0 || LengthSize > sizeof(LONGLONG) || OffsetSize > sizeof(LCN) || End - Deltas < LengthSize + OffsetSize)
+                return STATUS_FILE_CORRUPT_ERROR;
+
+            LONGLONG ClusterCount;
+            LCN LcnDelta;
+            NTSTATUS Status = ReadMappingPair(Pair, &ClusterCount, &LcnDelta);
+            if (!NT_SUCCESS(Status))
+                return Status;
+            if (ClusterCount <= 0 || static_cast<ULONGLONG>(ClusterCount) > RemainingClusters)
+                return STATUS_FILE_CORRUPT_ERROR;
+            MappingPairs = Deltas + LengthSize + OffsetSize;
+            RemainingClusters -= static_cast<ULONGLONG>(ClusterCount);
+
+            // A sparse run consumes VCNs and leaves the current LCN unchanged.
+            if (OffsetSize == 0)
+                continue;
+
+            if (LcnDelta < -CurrentLcn || LcnDelta > MAXLONGLONG - CurrentLcn)
+                return STATUS_FILE_CORRUPT_ERROR;
+
+            CurrentLcn += LcnDelta;
+            const ULONGLONG Lcn = static_cast<ULONGLONG>(CurrentLcn);
+            if (Lcn >= VolumeClusters || static_cast<ULONGLONG>(ClusterCount) > VolumeClusters - Lcn)
+                return STATUS_FILE_CORRUPT_ERROR;
+        }
+
+        if (MappingPairs == End || RemainingClusters != 0)
+            return STATUS_FILE_CORRUPT_ERROR;
     }
     else
     {
@@ -163,8 +240,8 @@ FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
 
     *TargetAttribute = TestAttr;
     return STATUS_SUCCESS;
-#undef NTFS_ATTRIBUTE_ALIGNMENT
 }
+#undef NTFS_ATTRIBUTE_ALIGNMENT
 
 NTSTATUS
 FileRecord::GetResidentAttributeData(_In_     ATTRIBUTE_TYPE_CODE Type,
@@ -186,119 +263,22 @@ FileRecord::GetResidentAttributeData(_In_     ATTRIBUTE_TYPE_CODE Type,
 
 
 NTSTATUS
-FileRecord::GetNonresidentExtents(
-    _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
-    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
+FileRecord::ReadNextMappingPair(
+    _Inout_ PNTFS_MAPPING_PAIR* MappingPair,
+    _Inout_ PLONGLONG CurrentLcn,
+    _Out_ PLONGLONG ClusterCount)
 {
-    // TODO: ADD VALIDATION
-    /* Algorithm:
-     * 1. Read Data run. (Stored in $DATA attribute)
-     * 2. Parse it.
-     *   - First byte describes the length of the offset and length`.
-     *   - Next section is the length (in clusters).
-     *   - Next section is the offset^ (in clusters).
-     *   - Next byte is the next data run (if it's fragmented).
-     *   - List of data runs is terminated with 0x00.
-     * 3. Return head of linked list.
-     *
-     * `: First nibble is the length. Second nibble is the offset.
-     *
-     * ^: From 0 for the first, from the previous offset for the rest.
-     *    Can be negative.
-     */
-
-    PUCHAR MappingPairs;
-    PNTFS_EXTENT Head, CurrentExtent;
-    UCHAR LengthSize, OffsetSize;
-    ULONGLONG CurrentLcn = 0;
-    ULONGLONG AllocatedSize = DataAttr->Form.Nonresident.AllocatedLength;
-    ULONGLONG ReadSize = 0;
-
-    if (!DataAttr || !DataAttr->FormCode)
-        return STATUS_INVALID_PARAMETER;
-
-    // Get pointer to mapping pairs.
-    MappingPairs = reinterpret_cast<PUCHAR>(DataAttr) + DataAttr->Form.Nonresident.MappingPairsOffset;
-
-    // Populate Head.
-    Head = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();
-    Head->NextExtent = NULL;
-
-    // Length size is LSB, Offset size is MSB.
-    LengthSize = *MappingPairs & 0xF;
-    OffsetSize = *MappingPairs >> 4;
-
-    // Copy length and LCN into linked list head.
-    RtlCopyMemory(&Head->ClusterCount,
-                  MappingPairs + 1,
-                  LengthSize);
-
-    RtlCopyMemory(&Head->LogicalClusterNumber,
-                  MappingPairs + 1 + LengthSize,
-                  OffsetSize);
-
-    // Populate children data runs for head, if available.
-    CurrentExtent = Head;
-    CurrentLcn = CurrentExtent->LogicalClusterNumber;
-    ReadSize += (Head->ClusterCount) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
-    MappingPairs += 1 + LengthSize + OffsetSize;
-
-    while (*MappingPairs != '\0')
-    {
-        // Initialize next item in linked list.
-        CurrentExtent->NextExtent = new(NtfsPagedPool, TAG_DATA_RUN) NTFS_EXTENT();
-        CurrentExtent = CurrentExtent->NextExtent;
-
-        // Get length and offset sizes for current data run.
-        LengthSize = *MappingPairs & 0xF;
-        OffsetSize = *MappingPairs >> 4;
-
-        // We don't yet handle offset sizes larger than 8 bytes.
-        ASSERT(OffsetSize <= sizeof(LONGLONG));
-        ASSERT(OffsetSize != 0);
-
-        // Copy length and LCN into child data run.
-        RtlCopyMemory(&CurrentExtent->ClusterCount,
-                      MappingPairs + 1,
-                      LengthSize);
-
-        ReadSize += (CurrentExtent->ClusterCount) * DiskVolume->SectorsPerCluster * DiskVolume->BytesPerSector;
-
-        // The signed LCN delta is relative to the current LCN.
-        LONGLONG LcnDelta = 0;
-        RtlCopyMemory(&LcnDelta,
-                      MappingPairs + 1 + LengthSize,
-                      OffsetSize);
-
-        // Sign extend the LCN offset if needed.
-        LcnDelta = LONGLONG_SIGN_EXTEND(LcnDelta, OffsetSize);
-
-        // Assign LCN for this data run
-        CurrentExtent->LogicalClusterNumber = CurrentLcn + LcnDelta;
-
-        // Move data run pointer to next item.
-        MappingPairs += OffsetSize + LengthSize + 1;
-
-        // Advance the accumulated LCN.
-        CurrentLcn = CurrentExtent->LogicalClusterNumber;
-    }
-
-    ASSERT(ReadSize == AllocatedSize);
-
-    // The caller is responsible for freeing the linked list.
-    *ExtentList = Head;
-    return STATUS_SUCCESS;
-}
-
-NTSTATUS
-FileRecord::GetNonresidentExtents(
-    _In_ ATTRIBUTE_TYPE_CODE Type,
-    _In_opt_z_ PWSTR Name,
-    _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList)
-{
-    PATTRIBUTE_RECORD_HEADER Attr;
-    NTSTATUS Status = GetAttribute(Type, Name, &Attr);
+    PNTFS_MAPPING_PAIR Pair = *MappingPair;
+    const UCHAR LengthSize = Pair->VcnDeltaSize;
+    const UCHAR OffsetSize = Pair->LcnDeltaSize;
+    LONGLONG Cluster;
+    LCN LcnDelta;
+    NTSTATUS Status = ReadMappingPair(Pair, &Cluster, &LcnDelta);
     if (!NT_SUCCESS(Status))
         return Status;
-    return GetNonresidentExtents(Attr, ExtentList);
+
+    *ClusterCount = Cluster;
+    *CurrentLcn += LcnDelta;
+    *MappingPair = reinterpret_cast<PNTFS_MAPPING_PAIR>(Pair->Deltas + LengthSize + OffsetSize);
+    return STATUS_SUCCESS;
 }

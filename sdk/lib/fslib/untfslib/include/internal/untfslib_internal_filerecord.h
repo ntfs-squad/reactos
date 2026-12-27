@@ -83,15 +83,11 @@ private:
         _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PWSTR Name,
         _Outptr_ PUCHAR *Data);
-    NTSTATUS
-    GetNonresidentExtents(
-        _In_ PATTRIBUTE_RECORD_HEADER DataAttr,
-        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
-    NTSTATUS
-    GetNonresidentExtents(
-        _In_ ATTRIBUTE_TYPE_CODE Type,
-        _In_opt_z_ PWSTR Name,
-        _Outptr_result_maybenull_ PNTFS_EXTENT* ExtentList);
+    static NTSTATUS
+    ReadNextMappingPair(
+        _Inout_ PNTFS_MAPPING_PAIR* MappingPair,
+        _Inout_ PLONGLONG CurrentLcn,
+        _Out_ PLONGLONG ClusterCount);
 
     // ./write.cpp
     NTSTATUS

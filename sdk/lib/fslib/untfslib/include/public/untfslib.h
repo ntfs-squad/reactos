@@ -87,13 +87,6 @@ typedef enum _RESERVED_MFT_RECORD_NUMBER
 #define FILE_RECORD_IS_EXTENSION  0x04
 #define FILE_RECORD_SPECIAL_INDEX 0x08
 
-typedef struct _NTFS_EXTENT
-{
-    struct _NTFS_EXTENT *NextExtent;
-    LCN LogicalClusterNumber;
-    ULONGLONG ClusterCount;
-} NTFS_EXTENT, *PNTFS_EXTENT;
-
 typedef struct _MULTI_SECTOR_HEADER
 {
     UCHAR Signature[4]; // 'FILE' or 'INDX'
