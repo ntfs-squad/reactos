@@ -8,6 +8,10 @@
 
 #include "untfslib_internal.h"
 
+#define GetAllocationOffsetFromVCN(VCN) \
+    (BytesPerIndexRecord(DiskVolume) < BytesPerCluster(DiskVolume)) ? \
+    (VCN * (DiskVolume->BytesPerSector)) : \
+    (VCN * BytesPerCluster(DiskVolume))
 NTSTATUS
 FileRecord::Directory::CreateNode(
     _In_ PFileRecord File,
@@ -62,6 +66,7 @@ Done:
     delete[] BufferData;
     return Status;
 }
+#undef GetAllocationOffsetFromVCN
 
 NTSTATUS
 FileRecord::Directory::LoadRootNode(
@@ -257,7 +262,7 @@ FileRecord::Directory::GetShortNameKey(
 
     // If the key is already a legal short name, there isn't another short name
     FileNameData = GetFileName(Key);
-    if (IsLegal8Dot3ShortName(FileNameData->FileName, FileNameData->FileNameLength))
+    if (IsNameLegalDOS8Dot3(FileNameData->FileName, FileNameData->FileNameLength))
         return NULL;
 
     TargetSegmentNumber = GetSegmentNumberFromFileReference(FileRef(Key));
@@ -273,7 +278,7 @@ FileRecord::Directory::GetShortNameKey(
         {
             FileNameData = GetFileName(FoundKey);
             if (GetSegmentNumberFromFileReference(FileRef(FoundKey)) == TargetSegmentNumber
-                && IsLegal8Dot3ShortName(FileNameData->FileName, FileNameData->FileNameLength))
+                && IsNameLegalDOS8Dot3(FileNameData->FileName, FileNameData->FileNameLength))
             {
                 return FoundKey;
             }

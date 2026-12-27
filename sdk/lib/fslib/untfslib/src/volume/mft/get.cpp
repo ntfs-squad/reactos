@@ -8,6 +8,8 @@
 
 #include "untfslib_internal.h"
 
+#define MFTDiskOffset (MFTLCN * BytesPerCluster(DiskVolume))
+#define MFTMirrDiskOffset (MFTMirrLCN * BytesPerCluster(DiskVolume))
 NTSTATUS
 Volume::MasterFileTable::ReadFileRecord(
     _In_ ULONGLONG FileRecordNumber,
@@ -75,6 +77,8 @@ Done:
     }
     return Status;
 }
+#undef MFTDiskOffset
+#undef MFTMirrDiskOffset
 
 // Utilizes MFTMirr to find an attribute if the MFT version doesn't have it.
 NTSTATUS

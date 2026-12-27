@@ -8,6 +8,7 @@
 
 #include "untfslib_internal.h"
 
+#define NUMBER_OF_UPCASE_ENTRIES 0x10000
 NTSTATUS
 Volume::LoadUpcaseTable()
 {
@@ -53,6 +54,7 @@ Done:
         delete[] Table;
     return Status;
 }
+#undef NUMBER_OF_UPCASE_ENTRIES
 
 NTSTATUS
 Volume::UpcaseWideString(

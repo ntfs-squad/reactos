@@ -187,7 +187,7 @@ private:
     IsLegalShortNameCharacterW(
         _In_ WCHAR Char);
     BOOLEAN
-    IsLegal8Dot3ShortName(
+    IsNameLegalDOS8Dot3(
         _In_reads_(Length) PWSTR Buffer,
         _In_ USHORT Length);
 };

@@ -35,8 +35,14 @@ FileRecord::Directory::IsLegalShortNameCharacterW(_In_ WCHAR Char)
  * however our implementation may be incorrect. Write tests and experiment
  * on Windows.
  */
+#define MAX_SHORTNAME_LENGTH 12
+#define IsLowercaseCharacterW(wchar) ((wchar) >= L'a' && (wchar) <= L'z')
+#define IsDotOrDotDotDirW(Buffer, Length) \
+    Buffer[0] == L'.' \
+    ? Length == sizeof(WCHAR) || (Buffer[1] == L'.' && Length == 2 * sizeof(WCHAR)) \
+    : FALSE
 BOOLEAN
-FileRecord::Directory::IsLegal8Dot3ShortName(
+FileRecord::Directory::IsNameLegalDOS8Dot3(
     _In_reads_(Length) PWSTR Buffer,
     _In_ USHORT Length)
 {
@@ -102,3 +108,6 @@ FileRecord::Directory::IsLegal8Dot3ShortName(
     // We passed all tests.
     return TRUE;
 }
+#undef MAX_SHORTNAME_LENGTH
+#undef IsLowercaseCharacterW
+#undef IsDotOrDotDotDirW

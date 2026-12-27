@@ -37,6 +37,7 @@ ReadMappingPair(
 
 /* Find Attribute Functions */
 #define NTFS_ATTRIBUTE_ALIGNMENT 8
+#define GetNamePointer(x) (reinterpret_cast<char*>(x) + (x)->NameOffset)
 NTSTATUS
 FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
                          _In_opt_z_ PCWSTR Name,
@@ -242,6 +243,7 @@ FileRecord::GetAttribute(_In_     ATTRIBUTE_TYPE_CODE Type,
     return STATUS_SUCCESS;
 }
 #undef NTFS_ATTRIBUTE_ALIGNMENT
+#undef GetNamePointer
 
 NTSTATUS
 FileRecord::GetResidentAttributeData(_In_     ATTRIBUTE_TYPE_CODE Type,

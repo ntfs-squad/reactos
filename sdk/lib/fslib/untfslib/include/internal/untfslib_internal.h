@@ -16,8 +16,6 @@
 #define BytesPerIndexRecord(DiskVolume) \
     (BytesPerCluster(DiskVolume) * DiskVolume->ClustersPerIndexRecord)
 
-#define MFTDiskOffset (MFTLCN * BytesPerCluster(DiskVolume))
-#define MFTMirrDiskOffset (MFTMirrLCN * BytesPerCluster(DiskVolume))
 #define FileRecordOffset(FileRecordNumber) (FileRecordNumber * FileRecordSize)
 
 #define GetFileName(Key) \
@@ -28,21 +26,8 @@
 // Hack for now so I know what maps to what
 #define GetIndexEntryVCN(IndexEntry) *GetVCN(IndexEntry)
 
-// Calculates start of Index Buffer relative to the index allocation, given the node's VCN
-#define GetAllocationOffsetFromVCN(VCN) \
-(BytesPerIndexRecord(DiskVolume) < BytesPerCluster(DiskVolume)) ? \
-(VCN * (DiskVolume->BytesPerSector)) : \
-(VCN * BytesPerCluster(DiskVolume))
-
-#define IsLowercaseCharacterW(wchar) ((wchar) >= L'a' && (wchar) <= L'z')
-#define IsDotOrDotDotDirW(Buffer, Length) \
-    Buffer[0] == L'.' \
-    ? Length == sizeof(WCHAR) || (Buffer[1] == L'.' && Length == 2 * sizeof(WCHAR)) \
-    : FALSE
-
 #define DIR_KEY_8DOT3 1
 
-#define MAX_SHORTNAME_LENGTH 12
 #define GetSubnodeVCN(Entry) \
     reinterpret_cast<PULONGLONG>(reinterpret_cast<ULONG_PTR>(Entry) + (Entry)->EntryLength - 8)
 
@@ -56,11 +41,8 @@
 // Macros to get values from a file reference
 #define GetSegmentNumberFromFileReference(_FileRef) \
     ((static_cast<ULONGLONG>((_FileRef).SegmentNumberHighPart) << 32) | (_FileRef).SegmentNumberLowPart)
-#define GetNamePointer(x) (reinterpret_cast<char*>(x) + (x)->NameOffset)
 #define GetAttributeDataSize(Attribute1) \
     ((Attribute1)->FormCode ? (Attribute1)->Form.Nonresident.FileSize : (Attribute1)->Form.Resident.ValueLength)
-
-#define NUMBER_OF_UPCASE_ENTRIES 0x10000
 
 #ifdef __cplusplus
 extern "C" {
