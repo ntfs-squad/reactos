@@ -26,8 +26,6 @@
 // Hack for now so I know what maps to what
 #define GetIndexEntryVCN(IndexEntry) *GetVCN(IndexEntry)
 
-#define DIR_KEY_8DOT3 1
-
 #define GetSubnodeVCN(Entry) \
     reinterpret_cast<PULONGLONG>(reinterpret_cast<ULONG_PTR>(Entry) + (Entry)->EntryLength - 8)
 

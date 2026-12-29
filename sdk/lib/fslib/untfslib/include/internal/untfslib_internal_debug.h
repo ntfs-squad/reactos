@@ -191,10 +191,10 @@ static void PrintBTreeKey(_In_ PBTreeKey Key, _In_ ULONG Depth)
         FileName.Length = GetFileName(Key)->FileNameLength * sizeof(WCHAR);
         FileName.MaximumLength = FileName.Length;
         FileName.Buffer = GetFileName(Key)->FileName;
-        DbgPrint("|===%wZ (MFT ID: %ld, Flags: 0x%X)\n",
+        DbgPrint("|===%wZ (MFT ID: %I64u, Name flags: 0x%X)\n",
                  &FileName,
                  GetSegmentNumberFromFileReference(FileRef(Key)),
-                 Key->Flags);
+                 GetFileName(Key)->Flags);
     }
     else
     {

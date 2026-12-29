@@ -20,7 +20,6 @@ typedef struct BTreeKey
     PBTreeNode ChildNode = NULL;
     BTreeKey* NextKey = NULL;
     PIndexEntry Entry = NULL;
-    ULONG Flags = 0;
 
     ~BTreeKey()
     {
@@ -33,11 +32,12 @@ typedef struct BTreeKey
     _Ret_maybenull_
     BTreeKey* NextInTree() const
     {
+        const BTreeKey* Key = this;
         if (ChildNode)
             return ChildNode->FirstKey;
-        if (IsLastEntry())
-            return ParentNodeKey ? ParentNodeKey->NextKey : NULL;
-        return NextKey;
+        while (Key && !Key->NextKey)
+            Key = Key->ParentNodeKey;
+        return Key ? Key->NextKey : NULL;
     }
 } *PBTreeKey;
 

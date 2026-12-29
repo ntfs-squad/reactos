@@ -8,6 +8,14 @@
 
 #include "untfslib_internal.h"
 
+// Hide metadata files in reserved file records 0-15 and entries in $Extend.
+#define IsEligibleForEnumeration(_FileNameFilter, _Key) \
+    (!(_Key)->IsLastEntry() \
+    && GetFileName(_Key)->Flags != FILE_NAME_DOS \
+    && ((GetSegmentNumberFromFileReference(FileRef(_Key)) > LAST_RESERVED_MFT_RECORD_NUMBER \
+        && GetSegmentNumberFromFileReference(GetFileName(_Key)->ParentDirectory) != $Extend) \
+        || DiskVolume->Configuration.ShowHiddenMetadataFiles) \
+    && DoesFileNameMatch(_FileNameFilter, _Key))
 NTSTATUS
 FileRecord::Directory::FindNextFile(
     _In_ BOOLEAN RestartScan,
@@ -15,29 +23,6 @@ FileRecord::Directory::FindNextFile(
     _Outptr_ PFILE_NAME* Name,
     _Outptr_result_maybenull_ PFILE_NAME* ShortName)
 {
-    // Hide metadata files in reserved file records 0-15 and entries in $Extend.
-#define IsEligibleForEnumeration(_FileNameFilter, _Key) \
-    (!(_Key)->IsLastEntry() \
-    && !((_Key)->Flags & DIR_KEY_8DOT3) \
-    && ((GetSegmentNumberFromFileReference(FileRef(_Key)) > LAST_RESERVED_MFT_RECORD_NUMBER \
-        && GetSegmentNumberFromFileReference(GetFileName(_Key)->ParentDirectory) != $Extend) \
-        || DiskVolume->Configuration.ShowHiddenMetadataFiles) \
-    && DoesFileNameMatch(_FileNameFilter, _Key))
-
-    if (!ShortNamesMarked)
-    {
-        for (PBTreeKey Key = RootNode.FirstKey; Key; Key = Key->NextInTree())
-        {
-            if (!Key->IsLastEntry() && !(Key->Flags & DIR_KEY_8DOT3))
-            {
-                PBTreeKey ShortNameKey = GetShortNameKey(Key, FALSE);
-                if (ShortNameKey)
-                    ShortNameKey->Flags |= DIR_KEY_8DOT3;
-            }
-        }
-        ShortNamesMarked = TRUE;
-    }
-
     if (RestartScan)
         CurrentKey = RootNode.FirstKey;
     else if (!RetryOnNextFilePending)
@@ -56,12 +41,14 @@ FileRecord::Directory::FindNextFile(
         return STATUS_NO_MORE_FILES;
     }
 
-    PBTreeKey ShortNameKey = GetShortNameKey(CurrentKey);
+    PBTreeKey ShortNameKey = FindShortNameKey(CurrentKey);
+    if (ShortNameKey == CurrentKey)
+        ShortNameKey = nullptr;
     *Name = GetFileName(CurrentKey);
     *ShortName = ShortNameKey ? GetFileName(ShortNameKey) : nullptr;
     return STATUS_SUCCESS;
-#undef IsEligibleForEnumeration
 }
+#undef IsEligibleForEnumeration
 
 VOID
 FileRecord::Directory::RetryOnNextFile()

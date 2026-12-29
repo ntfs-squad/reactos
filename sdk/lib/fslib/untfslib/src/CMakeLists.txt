@@ -8,7 +8,6 @@ target_sources(untfslib PRIVATE
     filerecord/directory/editdir.cpp
     filerecord/directory/find.cpp
     filerecord/directory/get.cpp
-    filerecord/directory/util.cpp
     filerecord/read/copy.cpp
     filerecord/write/filedata.cpp
     filerecord/filerecord.cpp

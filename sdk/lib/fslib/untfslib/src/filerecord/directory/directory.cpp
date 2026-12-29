@@ -183,6 +183,8 @@ FileRecord::Directory::LoadDirectory(
     PBTreeKey OldFirstKey = RootNode.FirstKey;
     RootNode.FirstKey = NewRoot.FirstKey;
     NewRoot.FirstKey = OldFirstKey;
+    CurrentKey = NULL;
+    RetryOnNextFilePending = FALSE;
 
     return Status;
 }
@@ -233,64 +235,29 @@ FileRecord::Directory::DoesFileNameMatch(
 
 _Ret_maybenull_
 PBTreeKey
-FileRecord::Directory::GetShortNameKey(
-    _In_ PBTreeKey Key,
-    _In_ BOOLEAN SkipNonShortNames)
+FileRecord::Directory::FindShortNameKey(
+    _In_ PBTreeKey Key)
 {
-    /* Search file tree for the next entry with the same file record
-     * number (FRN).
-     *
-     * NOTE: I have seen short file name entries 3+ keys after
-     * the long file name entry, but never before the long name entry
-     * (see: system32). Most of the time, it's the next key.
-     *
-     * If you do observe a short file name entry before the long file
-     * name entry, please update the search algorithm.
+    if (GetFileName(Key)->Flags & FILE_NAME_DOS)
+        return Key;
+
+    /* DOS names usually follow the NTFS name, but can sort before it.
+     * Start scanning after the current key, loop to the front, and stop when
+     * we reach the same key.
      */
-
-    PBTreeKey FoundKey;
-    PFILE_NAME FileNameData;
-    ULONGLONG TargetSegmentNumber;
-
-    // If this is a dummy key, there is no short name
-    if (Key->IsLastEntry())
+    PBTreeKey Candidate = Key;
+    for (;;)
     {
-        DPRINT1("Tried to find short name for a dummy key!\n");
-        DPRINT1("FIXME: Rework whatever algorithm to prevent this.\n");
-        return NULL;
+        Candidate = Candidate->NextInTree();
+        if (!Candidate)
+            Candidate = RootNode.FirstKey;
+        if (Candidate == Key)
+            return nullptr;
+        if (!Candidate->IsLastEntry()
+            && RtlEqualMemory(&FileRef(Candidate), &FileRef(Key), sizeof(FILE_REFERENCE))
+            && (GetFileName(Candidate)->Flags & FILE_NAME_DOS))
+            return Candidate;
     }
-
-    // If the key is already a legal short name, there isn't another short name
-    FileNameData = GetFileName(Key);
-    if (IsNameLegalDOS8Dot3(FileNameData->FileName, FileNameData->FileNameLength))
-        return NULL;
-
-    TargetSegmentNumber = GetSegmentNumberFromFileReference(FileRef(Key));
-    FoundKey = Key->NextInTree();
-
-    /* This algorithm does not go back to search from the beginning of the tree.
-     * If you observe a short name bug, this is probably it.
-     */
-    while (FoundKey)
-    {
-        if (!FoundKey->IsLastEntry() &&
-            (!SkipNonShortNames || (FoundKey->Flags & DIR_KEY_8DOT3)))
-        {
-            FileNameData = GetFileName(FoundKey);
-            if (GetSegmentNumberFromFileReference(FileRef(FoundKey)) == TargetSegmentNumber
-                && IsNameLegalDOS8Dot3(FileNameData->FileName, FileNameData->FileNameLength))
-            {
-                return FoundKey;
-            }
-        }
-        FoundKey = FoundKey->NextInTree();
-    }
-
-    /* If we don't find the short name, no short file name was generated.
-     * This is not necessarily an error.
-     */
-
-    return NULL;
 }
 
 FileRecord::Directory::Directory(

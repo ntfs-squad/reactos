@@ -321,7 +321,7 @@ GetFileBothDirectoryInformation(
         RtlZeroMemory(Buffer->ShortName, sizeof(Buffer->ShortName));
         if (ShortName)
         {
-            Buffer->ShortNameLength = ShortName->FileNameLength * sizeof(WCHAR);
+            Buffer->ShortNameLength = min(ShortName->FileNameLength, RTL_NUMBER_OF(Buffer->ShortName)) * sizeof(WCHAR);
             RtlCopyMemory(Buffer->ShortName, ShortName->FileName, Buffer->ShortNameLength);
         }
 

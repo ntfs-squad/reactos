@@ -143,8 +143,6 @@ private:
     BTreeNode RootNode;
     PBTreeKey CurrentKey = NULL;
     BOOLEAN RetryOnNextFilePending = FALSE;
-    // TODO: Consider removing
-    BOOLEAN ShortNamesMarked = FALSE;
 
     // ./directory.cpp
     NTSTATUS
@@ -171,9 +169,8 @@ private:
         _In_ BOOLEAN IgnoreCase = TRUE);
     _Ret_maybenull_
     PBTreeKey
-    GetShortNameKey(
-        _In_ PBTreeKey Key,
-        _In_ BOOLEAN SkipNonShortNames = TRUE);
+    FindShortNameKey(
+        _In_ PBTreeKey Key);
 
     // ./find.cpp
     _Ret_maybenull_
@@ -181,14 +178,5 @@ private:
     FindKeyInNode(
         _Inout_ PUNICODE_STRING FileName,
         _In_opt_ PBTreeKey Key);
-
-    // ./util.cpp
-    BOOLEAN
-    IsLegalShortNameCharacterW(
-        _In_ WCHAR Char);
-    BOOLEAN
-    IsNameLegalDOS8Dot3(
-        _In_reads_(Length) PWSTR Buffer,
-        _In_ USHORT Length);
 };
 #endif // __cplusplus
