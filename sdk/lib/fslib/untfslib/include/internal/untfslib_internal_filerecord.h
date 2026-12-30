@@ -5,7 +5,6 @@ public:
     PFILE_RECORD_SEGMENT_HEADER Header = nullptr;
     PUCHAR Data = NULL;
 
-    // ./filerecord.cpp
     FileRecord(_In_ PVolume DiskVolume);
     ~FileRecord();
     NTSTATUS
@@ -30,14 +29,12 @@ public:
     VOID
     RetryOnNextFile();
 
-    // ./find.cpp
     NTSTATUS
     GetAttribute(
         _In_ ATTRIBUTE_TYPE_CODE Type,
         _In_opt_z_ PCWSTR Name,
         _Outptr_ PATTRIBUTE_RECORD_HEADER* TargetAttribute);
 
-    // ./copy.cpp
     NTSTATUS
     ReadAttributeData(
         _In_ ATTRIBUTE_TYPE_CODE Type,
@@ -52,7 +49,6 @@ public:
         _Inout_ PLONGLONG Length,
         _In_ LONGLONG Offset = 0);
 
-    // ./write.cpp
     NTSTATUS
     WriteAttributeData(
     _In_ ATTRIBUTE_TYPE_CODE AttrType,
@@ -78,18 +74,12 @@ private:
     Directory* DirectoryIndex = nullptr;
     PVolume DiskVolume;
 
-    NTSTATUS
-    GetResidentAttributeData(
-        _In_ ATTRIBUTE_TYPE_CODE Type,
-        _In_opt_z_ PWSTR Name,
-        _Outptr_ PUCHAR *Data);
     static NTSTATUS
     ReadNextMappingPair(
         _Inout_ PNTFS_MAPPING_PAIR* MappingPair,
         _Inout_ PLONGLONG CurrentLcn,
         _Out_ PLONGLONG ClusterCount);
 
-    // ./write.cpp
     NTSTATUS
     UpdateResidentData(
         _Inout_ PATTRIBUTE_RECORD_HEADER TargetAttribute,
@@ -107,20 +97,17 @@ private:
 class FileRecord::Directory : public IUsaProtected
 {
 public:
-    // ./directory.cpp
     Directory(
         _In_ PVolume DiskVolume);
     NTSTATUS
     LoadDirectory(
         _In_ PFileRecord File);
 
-    // ./find.cpp
     NTSTATUS
     FindFile(
         _Inout_ PUNICODE_STRING FileName,
         _Out_ PULONGLONG FileRecordNumber);
 
-    // ./get.cpp
     NTSTATUS
     FindNextFile(
         _In_ BOOLEAN RestartScan,
@@ -130,7 +117,6 @@ public:
     VOID
     RetryOnNextFile();
 
-    // ./editdir.cpp
     NTSTATUS
     AddFileToDirectory(
         _In_ PFILE_NAME FileToAdd);
@@ -144,7 +130,6 @@ private:
     PBTreeKey CurrentKey = NULL;
     BOOLEAN RetryOnNextFilePending = FALSE;
 
-    // ./directory.cpp
     NTSTATUS
     CreateNode(
         _In_ PFileRecord File,
@@ -172,7 +157,6 @@ private:
     FindShortNameKey(
         _In_ PBTreeKey Key);
 
-    // ./find.cpp
     _Ret_maybenull_
     PBTreeKey
     FindKeyInNode(

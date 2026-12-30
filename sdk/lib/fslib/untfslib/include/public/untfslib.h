@@ -273,10 +273,6 @@ ULONG
 NtfsVolumeGetBytesPerSector(
     _In_ PNtfsVolume DiskVolume);
 
-UINT8
-NtfsVolumeGetSectorsPerCluster(
-    _In_ PNtfsVolume DiskVolume);
-
 ULONG
 NtfsVolumeGetClustersInVolume(
     _In_ PNtfsVolume DiskVolume);

@@ -1,22 +1,10 @@
 target_sources(untfslib PRIVATE
-    capi/directory.cpp
-    capi/filerecord.cpp
-    capi/volume.cpp
-    filerecord/attributes/addattr.cpp
-    filerecord/attributes/findattr.cpp
-    filerecord/directory/directory.cpp
-    filerecord/directory/editdir.cpp
-    filerecord/directory/find.cpp
-    filerecord/directory/get.cpp
-    filerecord/read/copy.cpp
-    filerecord/write/filedata.cpp
+    filerecord/attributes.cpp
+    filerecord/directory.cpp
     filerecord/filerecord.cpp
-    volume/lfs/lfs.cpp
-    volume/metadata/attrdef.cpp
-    volume/metadata/bitmap.cpp
-    volume/metadata/upcase.cpp
-    volume/metadata/volume.cpp
-    volume/mft/get.cpp
-    volume/mft/mft.cpp
+    lfs/lfs.cpp
     volume/format.cpp
-    volume/volume.cpp)
+    volume/metadata.cpp
+    volume/mft.cpp
+    volume/volume.cpp
+    capi.cpp)
