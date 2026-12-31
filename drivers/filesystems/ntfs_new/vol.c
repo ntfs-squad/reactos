@@ -14,11 +14,12 @@ DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
 NTSTATUS
 NtfsGetVolumeInformation(
     _In_ PDEVICE_OBJECT DeviceObject,
-    _Out_writes_bytes_(*Length) PFILE_FS_VOLUME_INFORMATION Buffer,
+    _Out_writes_bytes_(*Length) PVOID SystemBuffer,
     _Inout_ PULONG Length)
 {
     NTSTATUS Status;
     const ULONG VolumeInfoSize = FIELD_OFFSET(FILE_FS_VOLUME_INFORMATION, VolumeLabel);
+    PFILE_FS_VOLUME_INFORMATION Buffer = SystemBuffer;
     PVolumeContextBlock VolumeCB = DeviceObject->DeviceExtension;
 
     Status = VerifyVolumeContextBlock(VolumeCB);
@@ -70,7 +71,8 @@ CODE_SEG("PAGE")
 NTSTATUS
 NtfsGetSizeInfo(
     _In_ PDEVICE_OBJECT DeviceObject,
-    _Out_ PFILE_FS_SIZE_INFORMATION Buffer,
+    _In_ FS_INFORMATION_CLASS Information,
+    _Out_writes_bytes_(*Length) PVOID SystemBuffer,
     _Inout_ PULONG Length)
 {
     NTSTATUS Status;
@@ -81,21 +83,42 @@ NtfsGetSizeInfo(
     if (!NT_SUCCESS(Status))
         return Status;
 
-    if (*Length < sizeof(FILE_FS_SIZE_INFORMATION))
-        return STATUS_BUFFER_OVERFLOW;
-
     ULONGLONG FreeClusters;
     PNtfsVolume DiskVolume = VolumeCB->DiskVolume;
     Status = NtfsVolumeGetFreeClusters(DiskVolume, &FreeClusters);
     if (!NT_SUCCESS(Status))
         return Status;
 
-    Buffer->AvailableAllocationUnits.QuadPart = FreeClusters;
-    Buffer->TotalAllocationUnits.QuadPart = NtfsVolumeGetClustersInVolume(DiskVolume);
-    Buffer->SectorsPerAllocationUnit = NtfsVolumeGetSectorsPerCluster(DiskVolume);
-    Buffer->BytesPerSector = NtfsVolumeGetBytesPerSector(DiskVolume);
-    *Length -= sizeof(FILE_FS_SIZE_INFORMATION);
-    return Status;
+    switch (Information)
+    {
+    case FileFsSizeInformation:
+    {
+        if (*Length < sizeof(FILE_FS_SIZE_INFORMATION))
+            return STATUS_BUFFER_OVERFLOW;
+        PFILE_FS_SIZE_INFORMATION Buffer = SystemBuffer;
+        Buffer->TotalAllocationUnits.QuadPart = NtfsVolumeGetClustersInVolume(DiskVolume);
+        Buffer->AvailableAllocationUnits.QuadPart = FreeClusters;
+        Buffer->SectorsPerAllocationUnit = NtfsVolumeGetSectorsPerCluster(DiskVolume);
+        Buffer->BytesPerSector = NtfsVolumeGetBytesPerSector(DiskVolume);
+        *Length -= sizeof(FILE_FS_SIZE_INFORMATION);
+        return STATUS_SUCCESS;
+    }
+    case FileFsFullSizeInformation:
+    {
+        if (*Length < sizeof(FILE_FS_FULL_SIZE_INFORMATION))
+            return STATUS_BUFFER_OVERFLOW;
+        PFILE_FS_FULL_SIZE_INFORMATION Buffer = SystemBuffer;
+        Buffer->TotalAllocationUnits.QuadPart = NtfsVolumeGetClustersInVolume(DiskVolume);
+        Buffer->CallerAvailableAllocationUnits.QuadPart = FreeClusters; // Without quotas, all free clusters are available to the caller.
+        Buffer->ActualAvailableAllocationUnits.QuadPart = FreeClusters;
+        Buffer->SectorsPerAllocationUnit = NtfsVolumeGetSectorsPerCluster(DiskVolume);
+        Buffer->BytesPerSector = NtfsVolumeGetBytesPerSector(DiskVolume);
+        *Length -= sizeof(FILE_FS_FULL_SIZE_INFORMATION);
+        return STATUS_SUCCESS;
+    }
+    default:
+        return STATUS_INVALID_PARAMETER;
+    }
 }
 
 static
@@ -103,11 +126,12 @@ CODE_SEG("PAGE")
 NTSTATUS
 NtfsGetAttributeInfo(
     _In_ PDEVICE_OBJECT VolumeDeviceObject,
-    _Out_writes_bytes_(*Length) PFILE_FS_ATTRIBUTE_INFORMATION Buffer,
+    _Out_writes_bytes_(*Length) PVOID SystemBuffer,
     _Inout_ PULONG Length)
 {
     NTSTATUS Status;
     size_t BytesToWrite;
+    PFILE_FS_ATTRIBUTE_INFORMATION Buffer = SystemBuffer;
     PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
     PAGED_CODE();
 
@@ -273,23 +297,24 @@ NtfsFsdQueryVolumeInformation(
     {
     case FileFsVolumeInformation:
         Status = NtfsGetVolumeInformation(VolumeDeviceObject,
-                                          (PFILE_FS_VOLUME_INFORMATION)SystemBuffer,
+                                          SystemBuffer,
                                           &BufferLength);
         break;
     case FileFsSizeInformation:
+    case FileFsFullSizeInformation:
         Status = NtfsGetSizeInfo(VolumeDeviceObject,
-                                 (PFILE_FS_SIZE_INFORMATION)SystemBuffer,
+                                 FsInfoRequest,
+                                 SystemBuffer,
                                  &BufferLength);
         break;
     case FileFsAttributeInformation:
         Status = NtfsGetAttributeInfo(VolumeDeviceObject,
-                                      (PFILE_FS_ATTRIBUTE_INFORMATION)SystemBuffer,
+                                      SystemBuffer,
                                       &BufferLength);
         break;
     case FileFsControlInformation:
     case FileFsDeviceInformation:
     case FileFsDriverPathInformation:
-    case FileFsFullSizeInformation:
     case FileFsObjectIdInformation:
     // case FileFsSectorSizeInformation:  // Windows 7+
     default:
