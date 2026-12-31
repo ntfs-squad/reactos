@@ -334,6 +334,16 @@ NtfsVolumeGetVolumeLabel(
     _Out_writes_bytes_(*Length) PWSTR VolumeLabel,
     _Inout_ PUSHORT Length);
 
+NTSTATUS
+NtfsVolumeIsDirty(
+    _In_ PNtfsVolume DiskVolume,
+    _Out_ PBOOLEAN Dirty);
+
+NTSTATUS
+NtfsVolumeSetDirty(
+    _In_ PNtfsVolume DiskVolume,
+    _In_ BOOLEAN Dirty);
+
 BOOLEAN
 NtfsVolumeIsReadOnly(
     _In_ PNtfsVolume DiskVolume);

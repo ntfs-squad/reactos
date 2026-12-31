@@ -226,6 +226,12 @@ Volume::MasterFileTable::ReadFileRecord(
 
 VerifyFile:
     Status = (*File)->Verify();
+    if (!NT_SUCCESS(Status))
+        goto Done;
+
+    // Ensure the file record we got is the same file record we requested.
+    if ((*File)->Header->UpdateSequenceArray.FileRecordNumber != FileRecordNumber)
+        Status = STATUS_FILE_CORRUPT_ERROR;
 
 Done:
     if (!NT_SUCCESS(Status))

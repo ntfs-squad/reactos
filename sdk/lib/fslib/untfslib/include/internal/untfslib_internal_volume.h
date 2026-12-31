@@ -157,6 +157,9 @@ public:
     NTSTATUS
     IsDirty(
         _Out_ PBOOLEAN Dirty);
+    NTSTATUS
+    SetDirty(
+        _In_ BOOLEAN Dirty);
 
 private:
     class MasterFileTable;

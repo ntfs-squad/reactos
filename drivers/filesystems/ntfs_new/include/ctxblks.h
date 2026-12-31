@@ -31,6 +31,9 @@
 #define VerifyVolumeContextBlock(_Vcb) \
     ((_Vcb) ? (FlagOn((_Vcb)->Flags, NTFS_VCB_DISMOUNTED) ? STATUS_VOLUME_DISMOUNTED : STATUS_SUCCESS) \
             : STATUS_INVALID_DEVICE_REQUEST)
+#define IsVolumeOpen(_DeviceObject, _IrpSp) \
+    ((_DeviceObject) != FileSystemDeviceObject && (_DeviceObject)->DeviceExtension != NULL && GetNodeTypeCode((_IrpSp)->FileObject) == NTC_FILE)
+
 
 typedef struct NtfsVolume NtfsVolume;
 typedef NtfsVolume* PNtfsVolume;
@@ -60,6 +63,8 @@ typedef struct _SCB
     SECTION_OBJECT_POINTERS SectionObjectPointers;
 } StreamContextBlock, *PStreamContextBlock;
 
+#define FCB_FLAGS_MANAGE_VOLUME_ACCESS 0x00000001
+
 typedef struct _FileContextBlock
 {
     FSRTL_ADVANCED_FCB_HEADER FCBHeader;
@@ -67,6 +72,7 @@ typedef struct _FileContextBlock
     ERESOURCE MainResource;
     ERESOURCE PagingIoResource;
     FAST_MUTEX HeaderMutex;
+    ULONG Flags;
 } FileContextBlock, *PFileContextBlock;
 
 typedef struct _FileContextBlockEx

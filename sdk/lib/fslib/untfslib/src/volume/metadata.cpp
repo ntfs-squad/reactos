@@ -257,8 +257,6 @@ Volume::SetVolumeLabel(
     _In_reads_bytes_(Length) PWSTR VolumeLabel,
     _In_ ULONG Length)
 {
-    if (this->Configuration.IsReadOnly)
-        return STATUS_MEDIA_WRITE_PROTECTED;
     if (Length && !VolumeLabel)
         return STATUS_INVALID_PARAMETER;
     if (Length % sizeof(WCHAR))
@@ -315,6 +313,31 @@ Volume::IsDirty(
 
     PVOLUME_INFORMATION VolumeInformation = reinterpret_cast<PVOLUME_INFORMATION>(GetResidentDataPointer(VolumeInformationAttribute));
     *Dirty = (VolumeInformation->Flags & VOLUME_INFORMATION_DIRTY) != 0;
+    delete VolumeFile;
+    return Status;
+}
+
+NTSTATUS
+Volume::SetDirty(
+    _In_ BOOLEAN Dirty)
+{
+    PFileRecord VolumeFile;
+    PATTRIBUTE_RECORD_HEADER Attribute;
+    NTSTATUS Status = GetAttributeFromFileRecordNumber($VOLUME_INFORMATION,
+                                                       NULL,
+                                                       $Volume,
+                                                       &VolumeFile,
+                                                       &Attribute);
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    PVOLUME_INFORMATION Information = reinterpret_cast<PVOLUME_INFORMATION>(GetResidentDataPointer(Attribute));
+    if ((Information->Flags & VOLUME_INFORMATION_DIRTY) != (Dirty ? VOLUME_INFORMATION_DIRTY : 0))
+    {
+        Information->Flags ^= VOLUME_INFORMATION_DIRTY;
+        Status = WriteFileRecord(VolumeFile);
+    }
+
     delete VolumeFile;
     return Status;
 }

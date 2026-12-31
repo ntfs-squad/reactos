@@ -154,10 +154,8 @@ NtfsFsdDeviceControl(
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-device-control
      */
     NTSTATUS Status;
-    const PFILE_OBJECT FileObject = IoGetCurrentIrpStackLocation(Irp)->FileObject;
 
-    if (VolumeDeviceObject == FileSystemDeviceObject
-        || GetNodeTypeCode(FileObject) != NTC_FILE)
+    if (!IsVolumeOpen(VolumeDeviceObject, IoGetCurrentIrpStackLocation(Irp)))
     {
         Status = STATUS_INVALID_DEVICE_REQUEST;
         goto Fail;

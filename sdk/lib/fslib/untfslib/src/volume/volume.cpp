@@ -184,6 +184,7 @@ Volume::Initialize(
     VolumeInfo = reinterpret_cast<PVOLUME_INFORMATION>(GetResidentDataPointer(VolumeInfoAttribute));
     Version.MajorVersion = VolumeInfo->MajorVersion;
     Version.MinorVersion = VolumeInfo->MinorVersion;
+    delete VolumeFile;
     DPRINT1("NTFS Version %ld.%ld\n", Version.MajorVersion, Version.MinorVersion);
 
     // Attempt to load the Upcase Table

@@ -7,6 +7,7 @@
  */
 
 #include "ntfspch.h"
+#include <ntdddisk.h>
 
 static
 DECLSPEC_NOINLINE_FROM_PAGED // IoAcquireVpbSpinLock
@@ -213,9 +214,6 @@ NtfsSetVolumeLabel(
 
     if (!VolumeCB)
         return STATUS_INVALID_DEVICE_REQUEST;
-    Status = VerifyVolumeContextBlock(VolumeCB);
-    if (!NT_SUCCESS(Status))
-        return Status;
     if (!NewLabel
         || Length < LabelOffset
         || NewLabel->VolumeLabelLength > Length - LabelOffset)
@@ -381,7 +379,14 @@ NtfsMountVolume(
 
     // Populate NTFS configuration settings
     NtfsConfiguration Configuration;
-    Configuration.IsReadOnly = FALSE; // TODO: add reg key to set NTFS FSD to readonly
+    Status = DeviceIoControl(TargetDeviceObject,
+                             IOCTL_DISK_IS_WRITABLE,
+                             NULL,
+                             0,
+                             NULL,
+                             NULL,
+                             TRUE);
+    Configuration.IsReadOnly = (Status == STATUS_MEDIA_WRITE_PROTECTED); // TODO: add reg key to set NTFS FSD to readonly?
     Configuration.MftZoneReservation = gMftZoneReservation;
     Configuration.ShowHiddenMetadataFiles = gShowHiddenMetadataFiles;
     Configuration.UseLegacyMftZoneScaling = gUseLegacyMftZoneScaling;

@@ -8,7 +8,82 @@
 
 #include "ntfspch.h"
 
+static
+CODE_SEG("PAGE")
+NTSTATUS
+NtfsIsVolumeDirty(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _In_ PIRP Irp,
+    _Out_ PULONG_PTR Information)
+{
+    NTSTATUS Status;
+    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
+    PULONG Flags = Irp->AssociatedIrp.SystemBuffer;
+    BOOLEAN Dirty;
+    PAGED_CODE();
+
+    *Information = 0;
+    if (!IsVolumeOpen(VolumeDeviceObject, IrpSp)
+        || IrpSp->Parameters.FileSystemControl.InputBufferLength != 0 || !Flags)
+        return STATUS_INVALID_PARAMETER;
+    if (IrpSp->Parameters.FileSystemControl.OutputBufferLength < sizeof(ULONG))
+        return STATUS_INVALID_USER_BUFFER;
+
+    ExAcquireResourceSharedLite(&VolumeCB->WriteResource, TRUE); {
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        goto Unlock;
+    Status = NtfsVolumeIsDirty(VolumeCB->DiskVolume, &Dirty);
+    Unlock: ;
+    } ExReleaseResourceLite(&VolumeCB->WriteResource);
+
+    if (!NT_SUCCESS(Status))
+        return Status;
+
+    *Flags = Dirty ? VOLUME_IS_DIRTY : 0;
+    *Information = sizeof(ULONG);
+    return Status;
+}
+
+static
+CODE_SEG("PAGE")
+NTSTATUS
+NtfsMarkVolumeDirty(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _In_ PIRP Irp)
+{
+    NTSTATUS Status;
+    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    PVolumeContextBlock VolumeCB = VolumeDeviceObject->DeviceExtension;
+    PAGED_CODE();
+
+    if (!IsVolumeOpen(VolumeDeviceObject, IrpSp)
+        || IrpSp->Parameters.FileSystemControl.InputBufferLength != 0
+        || IrpSp->Parameters.FileSystemControl.OutputBufferLength != 0)
+        return STATUS_INVALID_PARAMETER;
+    PFileContextBlock FileCB = GetFileContextBlock(IrpSp->FileObject);
+    if (!FlagOn(FileCB->Flags, FCB_FLAGS_MANAGE_VOLUME_ACCESS))
+        return STATUS_ACCESS_DENIED;
+    if (NtfsVolumeIsReadOnly(VolumeCB->DiskVolume))
+        return STATUS_MEDIA_WRITE_PROTECTED;
+
+    ExAcquireResourceExclusiveLite(&VolumeCB->WriteResource, TRUE); {
+    Status = VerifyVolumeContextBlock(VolumeCB);
+    if (!NT_SUCCESS(Status))
+        goto Unlock;
+    if (FlagOn(VolumeCB->Flags, NTFS_VCB_SHUTDOWN))
+        Status = STATUS_TOO_LATE;
+    else
+        Status = NtfsVolumeSetDirty(VolumeCB->DiskVolume, TRUE);
+    Unlock: ;
+    } ExReleaseResourceLite(&VolumeCB->WriteResource);
+    return Status;
+}
+
 /* INCOMPLETE */
+#define IsIrpTopLevel(_Irp) \
+    ((BOOLEAN)(IoGetTopLevelIrp() ? FALSE : (IoSetTopLevelIrp((_Irp)), TRUE)))
 _Function_class_(IRP_MJ_FILE_SYSTEM_CONTROL)
 _Function_class_(DRIVER_DISPATCH)
 CODE_SEG("PAGE")
@@ -18,19 +93,15 @@ NtfsFsdFileSystemControl(
     _In_ PDEVICE_OBJECT VolumeDeviceObject,
     _Inout_ PIRP Irp)
 {
-#define IsIrpTopLevel(_Irp) \
-    ((BOOLEAN)(IoGetTopLevelIrp() ? FALSE : (IoSetTopLevelIrp((_Irp)), TRUE)))
-
     /* Overview:
      * Handles FSCTL requests.
      * See: https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/irp-mj-file-system-control
      */
     NTSTATUS Status;
+    ULONG_PTR Information = 0;
     BOOLEAN TopLevel;
     PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
     PAGED_CODE();
-
-    UNREFERENCED_PARAMETER(VolumeDeviceObject);
 
     FsRtlEnterFileSystem(); {
     TopLevel = IsIrpTopLevel(Irp);
@@ -39,13 +110,22 @@ NtfsFsdFileSystemControl(
     switch (IrpSp->MinorFunction)
     {
     case IRP_MN_USER_FS_REQUEST:
-        if (IrpSp->MajorFunction == IRP_MJ_FILE_SYSTEM_CONTROL
-            && IrpSp->Parameters.FileSystemControl.FsControlCode == FSCTL_INVALIDATE_VOLUMES)
+    case IRP_MN_KERNEL_CALL:
+        switch (IrpSp->Parameters.FileSystemControl.FsControlCode)
         {
+        case FSCTL_IS_VOLUME_DIRTY:
+            Status = NtfsIsVolumeDirty(VolumeDeviceObject, Irp, &Information);
+            break;
+        case FSCTL_MARK_VOLUME_DIRTY:
+            Status = NtfsMarkVolumeDirty(VolumeDeviceObject, Irp);
+            break;
+        case FSCTL_INVALIDATE_VOLUMES:
             Status = STATUS_UNRECOGNIZED_VOLUME;
             break;
+        default:
+            Status = STATUS_NOT_IMPLEMENTED;
+            break;
         }
-        Status = STATUS_NOT_IMPLEMENTED;
         break;
     case IRP_MN_MOUNT_VOLUME:
         Status = NtfsMountVolume(IrpSp->Parameters.MountVolume.DeviceObject,
@@ -65,11 +145,11 @@ NtfsFsdFileSystemControl(
     } FsRtlExitFileSystem();
 
     Irp->IoStatus.Status = Status;
-    Irp->IoStatus.Information = 0;
+    Irp->IoStatus.Information = Information;
     IoCompleteRequest(Irp, IO_NO_INCREMENT);
     return Status;
-#undef IsIrpTopLevel
 }
+#undef IsIrpTopLevel
 
 _Function_class_(IRP_MJ_FLUSH_BUFFERS)
 _Function_class_(DRIVER_DISPATCH)

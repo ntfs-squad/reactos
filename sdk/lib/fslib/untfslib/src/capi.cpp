@@ -219,6 +219,22 @@ NtfsVolumeGetVolumeLabel(
     return reinterpret_cast<PVolume>(DiskVolume)->GetVolumeLabel(VolumeLabel, Length);
 }
 
+NTSTATUS
+NtfsVolumeIsDirty(
+    _In_ PNtfsVolume DiskVolume,
+    _Out_ PBOOLEAN Dirty)
+{
+    return reinterpret_cast<PVolume>(DiskVolume)->IsDirty(Dirty);
+}
+
+NTSTATUS
+NtfsVolumeSetDirty(
+    _In_ PNtfsVolume DiskVolume,
+    _In_ BOOLEAN Dirty)
+{
+    return reinterpret_cast<PVolume>(DiskVolume)->SetDirty(Dirty);
+}
+
 BOOLEAN
 NtfsVolumeIsReadOnly(
     _In_ PNtfsVolume DiskVolume)

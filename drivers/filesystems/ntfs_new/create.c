@@ -16,6 +16,40 @@ static CACHE_MANAGER_CALLBACKS NtfsCacheCallbacks =
     .ReleaseFromReadAhead = NtfsRelReadAhead,
 };
 
+CODE_SEG("PAGE")
+static
+ULONG
+GetAccessFlags(
+    _In_ PIRP Irp)
+{
+    PIO_STACK_LOCATION IrpSp = IoGetCurrentIrpStackLocation(Irp);
+    PAGED_CODE();
+
+    // TODO: Handle file access and volume access in this function.
+    if (!IsVolumeOpen(IrpSp->DeviceObject, IrpSp))
+        return 0;
+
+    KPROCESSOR_MODE AccessMode = FlagOn(IrpSp->Flags, SL_FORCE_ACCESS_CHECK) ? UserMode : Irp->RequestorMode;
+    PACCESS_STATE AccessState = IrpSp->Parameters.Create.SecurityContext->AccessState;
+    const ACCESS_MASK RequiredAccess = FILE_READ_DATA | FILE_WRITE_DATA;
+
+    if (FlagOn(AccessState->PreviouslyGrantedAccess, RequiredAccess) == RequiredAccess ||
+        SeSinglePrivilegeCheck(SeExports->SeManageVolumePrivilege, AccessMode))
+        return FCB_FLAGS_MANAGE_VOLUME_ACCESS;
+
+    PSECURITY_DESCRIPTOR Descriptor;
+    BOOLEAN Allocated;
+    if (!NT_SUCCESS(ObGetObjectSecurity(IrpSp->FileObject->Vpb->RealDevice, &Descriptor, &Allocated)) || !Descriptor)
+        return 0;
+
+    ACCESS_MASK GrantedAccess;
+    NTSTATUS AccessStatus;
+    BOOLEAN Allowed = SeAccessCheck(Descriptor, &AccessState->SubjectSecurityContext, FALSE, RequiredAccess,
+                                    0, NULL, IoGetFileObjectGenericMapping(), AccessMode, &GrantedAccess, &AccessStatus);
+    ObReleaseObjectSecurity(Descriptor, Allocated);
+    return Allowed ? FCB_FLAGS_MANAGE_VOLUME_ACCESS : 0;
+}
+
 _Function_class_(IRP_MJ_CREATE)
 _Function_class_(DRIVER_DISPATCH)
 CODE_SEG("PAGE")
@@ -103,6 +137,7 @@ NtfsFsdCreate(
     FileObject->FsContext = FileContext;
     FileObject->SectionObjectPointer = &FileContext->SectionObjectPointers;
     FileObject->Vpb = VolumeDeviceObject->Vpb;
+    SetFlag(FileContext->Flags, GetAccessFlags(Irp));
 
     if (IsVolume)
     {
