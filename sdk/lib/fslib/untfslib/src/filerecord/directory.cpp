@@ -135,8 +135,8 @@ FileRecord::Directory::LoadNodeEntries(
     return STATUS_FILE_CORRUPT_ERROR;
 }
 
-#define GetAllocationOffsetFromVCN(VCN) \
-    (BytesPerIndexRecord(DiskVolume) < BytesPerCluster(DiskVolume)) ? \
+#define GetAllocationOffsetFromVCN(VCN, RecordSize) \
+    ((RecordSize) < BytesPerCluster(DiskVolume)) ? \
     (VCN * (DiskVolume->BytesPerSector)) : \
     (VCN * BytesPerCluster(DiskVolume))
 NTSTATUS
@@ -146,7 +146,7 @@ FileRecord::Directory::CreateNode(
     _Inout_ PBTreeKey ParentKey)
 {
     NTSTATUS Status;
-    const ULONG RecordSize = BytesPerIndexRecord(DiskVolume);
+    const ULONG RecordSize = BytesPerRecord(DiskVolume->ClustersPerIndexRecord, BytesPerCluster(DiskVolume));
     ULONGLONG Vcn;
     RtlCopyMemory(&Vcn,
                   reinterpret_cast<PUCHAR>(ParentKey->Entry) + ParentKey->Entry->EntryLength - sizeof(Vcn),
@@ -162,7 +162,7 @@ FileRecord::Directory::CreateNode(
     Status = File->ReadAttributeData(IndexAllocation,
                                      BufferData,
                                      &BytesRemaining,
-                                     static_cast<LONGLONG>(GetAllocationOffsetFromVCN(Vcn)));
+                                     static_cast<LONGLONG>(GetAllocationOffsetFromVCN(Vcn, RecordSize)));
     if (BytesRemaining && NT_SUCCESS(Status))
         Status = STATUS_FILE_CORRUPT_ERROR;
     if (!NT_SUCCESS(Status))

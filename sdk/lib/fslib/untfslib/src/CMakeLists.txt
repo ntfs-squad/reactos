@@ -1,4 +1,5 @@
 target_sources(untfslib PRIVATE
+    btree/btree.cpp
     filerecord/attributes.cpp
     filerecord/directory.cpp
     filerecord/filerecord.cpp

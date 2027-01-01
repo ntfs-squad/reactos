@@ -153,7 +153,7 @@ Volume::Initialize(
 
     // Check for signs of corruption based on invalid boot sector information.
     if ((BytesPerSector != 512 && BytesPerSector != 4096)
-        || BytesPerIndexRecord(this) < sizeof(INDEX_BUFFER))
+        || BytesPerRecord(ClustersPerIndexRecord, BytesPerCluster(this)) < sizeof(INDEX_BUFFER))
     {
         // TODO: Check backup boot sector and try to continue.
         __debugbreak();

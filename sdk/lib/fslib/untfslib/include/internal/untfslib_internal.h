@@ -8,13 +8,17 @@
 #define ROUND_UP(N, S) ((((N) + (S) - 1) / (S)) * (S))
 
 #define BytesPerCluster(Volume) (Volume->BytesPerSector * Volume->SectorsPerCluster)
+/* Calculate the record size, in bytes.
+ * If UnitsPerRecord is less than 0, the record size is 2^(-UnitsPerRecord).
+ * Otherwise, the record size is UnitsPerRecord * BytesPerUnit.
+ */
+#define BytesPerRecord(UnitsPerRecord, BytesPerUnit) \
+    ((UnitsPerRecord) < 0 ? (1UL << -(UnitsPerRecord)) : (UnitsPerRecord) * (BytesPerUnit))
 #define FileRef(Key) ((Key)->Entry->Data.Directory.IndexedFile)
 #define FileRecordFlag(_File, _Flag) \
     (!!((_File)->Header->Flags & _Flag))
 #define IsFileRecordInMFTMirr(FileRecordNumber) \
     ((FileRecordNumber) < max(4u, BytesPerCluster(DiskVolume) / FileRecordSize))
-#define BytesPerIndexRecord(DiskVolume) \
-    (BytesPerCluster(DiskVolume) * DiskVolume->ClustersPerIndexRecord)
 
 #define FileRecordOffset(FileRecordNumber) (FileRecordNumber * FileRecordSize)
 

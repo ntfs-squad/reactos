@@ -21,32 +21,10 @@ typedef struct BTreeKey
     BTreeKey* NextKey = NULL;
     PIndexEntry Entry = NULL;
 
-    ~BTreeKey()
-    {
-        delete ChildNode;
-        delete[] reinterpret_cast<PUCHAR>(Entry);
-    }
+    ~BTreeKey();
 
-    bool IsLastEntry() const { return (Entry->Flags & INDEX_ENTRY_END) != 0; }
-    bool IsEndOfNode() const { return IsLastEntry() && !ChildNode; }
     _Ret_maybenull_
-    BTreeKey* NextInTree() const
-    {
-        const BTreeKey* Key = this;
-        if (ChildNode)
-            return ChildNode->FirstKey;
-        while (Key && !Key->NextKey)
-            Key = Key->ParentNodeKey;
-        return Key ? Key->NextKey : NULL;
-    }
+    BTreeKey* NextInTree();
+    BOOLEAN IsLastEntry() { return (Entry->Flags & INDEX_ENTRY_END) != 0; }
+    BOOLEAN IsEndOfNode() { return IsLastEntry() && !ChildNode; }
 } *PBTreeKey;
-
-inline BTreeNode::~BTreeNode()
-{
-    for (BTreeKey* Key = FirstKey; Key;)
-    {
-        BTreeKey* Next = Key->NextKey;
-        delete Key;
-        Key = Next;
-    }
-}

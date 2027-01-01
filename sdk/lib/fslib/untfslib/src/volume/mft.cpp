@@ -22,14 +22,7 @@ Volume::MasterFileTable::MasterFileTable(
     this->MFTLCN = MFTLCN;
     this->MFTMirrLCN = MFTMirrLCN;
 
-    /* Set the file record size, in bytes.
-     * If clusters per file record is less than 0, the file record size is 2^(-ClustersPerFileRecord).
-     * Otherwise, the file record size is ClustersPerFileRecord * SectorsPerCluster * BytesPerSector.
-     */
-    FileRecordSize = ClustersPerFileRecord < 0 ?
-                     1 << (-(ClustersPerFileRecord))
-                     : ClustersPerFileRecord * BytesPerCluster(DiskVolume);
-
+    FileRecordSize = BytesPerRecord(ClustersPerFileRecord, BytesPerCluster(DiskVolume));
     MFTZoneEndLCN = CalculateMftZoneEndLCN();
 }
 
